@@ -4,6 +4,8 @@
 
 constexpr int kMinCapacity = 1;
 constexpr int kMaxCapacity = 1000;
+constexpr int kMinClassYear = 1;  // first-year student
+constexpr int kMaxClassYear = 4;  // senior; a higher class year means higher waitlist priority
 constexpr std::size_t kMaxIdLength = 20;
 constexpr std::size_t kMaxNameLength = 50;
 
@@ -25,8 +27,8 @@ inline bool isValidId(const std::string& id) {
     return true;
 }
 
-// Workshop names: 1-50 chars, no leading/trailing whitespace, no '|', CR or LF.
-inline bool isValidWorkshopName(const std::string& name) {
+// Workshop and student names: 1-50 chars, no leading/trailing whitespace, no '|', CR or LF.
+inline bool isValidName(const std::string& name) {
     if (name.empty() || name.size() > kMaxNameLength) return false;
     if (trim(name) != name) return false;
     for (char c : name) {
@@ -35,6 +37,13 @@ inline bool isValidWorkshopName(const std::string& name) {
     return true;
 }
 
+inline bool isValidWorkshopName(const std::string& name) { return isValidName(name); }
+inline bool isValidStudentName(const std::string& name) { return isValidName(name); }
+
 inline bool isValidCapacity(int capacity) {
     return capacity >= kMinCapacity && capacity <= kMaxCapacity;
+}
+
+inline bool isValidClassYear(int classYear) {
+    return classYear >= kMinClassYear && classYear <= kMaxClassYear;
 }

@@ -1,5 +1,9 @@
 #pragma once
 #include <iostream>
+#include <string>
+#include <vector>
+
+#include "Student.h"
 
 // Minimal test helpers: no framework needed. Each test file's main() ends with
 // `return testResult("<file name>");`
@@ -31,4 +35,14 @@ inline int testResult(const char* name) {
     }
     std::cout << name << ": " << testFailures() << " check(s) failed\n";
     return 1;
+}
+
+// Test data: a student with a generated name.
+inline Student makeStudent(const std::string& id, int classYear = 1) { return Student(id, "Student " + id, classYear); }
+
+// <prefix>1 ... <prefix>N, all with the same class year.
+inline std::vector<Student> makeStudents(const std::string& prefix, int count, int classYear = 1) {
+    std::vector<Student> students;
+    for (int i = 1; i <= count; ++i) students.push_back(makeStudent(prefix + std::to_string(i), classYear));
+    return students;
 }

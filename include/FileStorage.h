@@ -1,15 +1,21 @@
 #pragma once
 #include <string>
+
 #include "Storage.h"
 
-// Plain-text file storage. Format: see the C tab. Called only while RegistrationService holds its mutex.
+// Plain-text file storage: one read-only students file and one workshop data file that is rewritten
+// after every change. Format: see the comment at the top of FileStorage.cpp.
+// Called only while RegistrationService holds its mutex.
 class FileStorage : public Storage {
 public:
-    explicit FileStorage(std::string filePath);
-    std::vector<Workshop> loadAll() override;
-    void saveAll(const std::vector<Workshop>& workshops) override;
-    const std::string& getFilePath() const;
+    FileStorage(std::string dataPath, std::string studentsPath);
+    std::vector<Student> loadStudents() override;
+    WorkshopList loadWorkshops(const StudentDirectory& students) override;
+    void saveWorkshops(const WorkshopList& workshops) override;
+    const std::string& getDataPath() const;
+    const std::string& getStudentsPath() const;
 
 private:
-    std::string filePath_;
+    std::string dataPath_;
+    std::string studentsPath_;
 };

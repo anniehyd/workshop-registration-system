@@ -8,7 +8,6 @@ out/
 *.obj
 *.exe
 /workshop_app
-workshop_data.txt
 *.tmp
 demo/demo_data.txt
 .DS_Store
