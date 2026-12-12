@@ -1,0 +1,47 @@
+@startuml sd-cancel
+actor Student
+participant ":StudentMenu" as Menu
+participant ":ConsoleIO" as IO
+participant ":RegistrationService" as Service
+participant "updated:Workshop\n(InPerson or Online)" as W
+participant ":Storage" as Storage
+
+Student -> Menu : select "Cancel a registration"
+Menu -> IO : readId("Student ID: ")
+IO --> Menu : studentId
+Menu -> IO : readId("Workshop ID: ")
+IO --> Menu : workshopId
+Menu -> Service : cancel(studentId, workshopId)
+activate Service
+note right of Service : lock mutex_ (std::lock_guard)
+alt student unknown
+  Service --> Menu : CancelResult{UnknownStudent}
+else workshop not found
+  Service --> Menu : CancelResult{WorkshopNotFound}
+else student holds a confirmed seat
+  Service -> W : removeConfirmed(studentId)
+  Service -> W : promoteFromWaitlist()
+  alt in-person workshop with a non-empty waitlist
+    W --> Service : promotedStudentId (the waitlist front: earliest joiner under FCFS,\nhighest class year under Priority)
+    Service -> Storage : saveWorkshops(snapshotWith(updated))
+    Service -> Service : commit updated into workshops_
+    Service --> Menu : CancelResult{CancelledConfirmedAndPromoted, promotedStudentId}
+  else waitlist empty, or online workshop
+    W --> Service : "" (no one promoted)
+    Service -> Storage : saveWorkshops(snapshotWith(updated))
+    Service -> Service : commit updated into workshops_
+    Service --> Menu : CancelResult{CancelledConfirmed}
+  end
+else student is on the waitlist
+  Service -> W : removeFromWaitlist(studentId)
+  Service -> Storage : saveWorkshops(snapshotWith(updated))
+  Service -> Service : commit updated into workshops_
+  Service --> Menu : CancelResult{CancelledWaitlisted}
+else no active registration
+  Service --> Menu : CancelResult{NotRegistered}
+end
+note right of Service : unlock mutex_\ncancellation and promotion are saved as one change
+deactivate Service
+Menu -> IO : print(result message)
+IO --> Student : message shown
+@enduml

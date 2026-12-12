@@ -1,0 +1,47 @@
+@startuml sd-register
+actor Student
+participant ":StudentMenu" as Menu
+participant ":ConsoleIO" as IO
+participant ":RegistrationService" as Service
+participant ":StudentDirectory" as Dir
+participant "updated:Workshop\n(InPerson or Online)" as W
+participant ":WaitlistPolicy" as Policy
+participant ":Storage" as Storage
+
+Student -> Menu : select "Register for a workshop"
+Menu -> IO : readId("Student ID: ")
+IO --> Menu : studentId
+Menu -> IO : readId("Workshop ID: ")
+IO --> Menu : workshopId
+Menu -> Service : registerStudent(studentId, workshopId)
+activate Service
+note right of Service : lock mutex_ (std::lock_guard)
+Service -> Dir : find(studentId)
+Dir --> Service : student or nullptr
+alt student unknown
+  Service --> Menu : RegisterResult{UnknownStudent}
+else workshop not found
+  Service --> Menu : RegisterResult{WorkshopNotFound}
+else student already has an active record (hasStudent)
+  Service --> Menu : RegisterResult{AlreadyRegistered}
+else seat available (!isFull — always true for OnlineWorkshop)
+  Service -> W : addConfirmed(student)
+  Service -> Storage : saveWorkshops(snapshotWith(updated))
+  Storage --> Service
+  Service -> Service : commit updated into workshops_
+  Service --> Menu : RegisterResult{Confirmed}
+else in-person workshop full
+  Service -> W : addToWaitlist(student)
+  W -> Policy : insertPosition(waitlist_, newcomer)
+  Policy --> W : index (FCFS: back; Priority: after every higher-or-equal class year)
+  W --> Service : position = index + 1
+  Service -> Storage : saveWorkshops(snapshotWith(updated))
+  Storage --> Service
+  Service -> Service : commit updated into workshops_
+  Service --> Menu : RegisterResult{Waitlisted, position}
+end
+note right of Service : unlock mutex_
+deactivate Service
+Menu -> IO : print(result message)
+IO --> Student : message shown
+@enduml
