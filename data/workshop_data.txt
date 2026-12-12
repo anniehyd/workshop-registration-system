@@ -1,5 +1,0 @@
-# Campus Workshop Registration data v2
-WORKSHOP|W01|Intro to Git|IN_PERSON|2|FCFS
-WORKSHOP|W02|Resume Clinic|IN_PERSON|1|PRIORITY
-WORKSHOP|W03|Remote Python|ONLINE
-WORKSHOP|W04|3D Printing Basics|IN_PERSON|3|FCFS
