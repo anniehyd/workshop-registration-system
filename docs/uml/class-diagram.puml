@@ -1,0 +1,194 @@
+@startuml class-diagram
+skinparam classAttributeIconSize 0
+hide empty members
+
+enum WorkshopType {
+  InPerson
+  Online
+}
+enum WaitlistPolicyType {
+  FirstComeFirstServed
+  Priority
+}
+enum RegistrationStatus {
+  Confirmed
+  Waitlisted
+}
+
+class Student {
+  - id_ : string
+  - name_ : string
+  - classYear_ : int
+  + getId() : string
+  + getName() : string
+  + getClassYear() : int
+}
+
+class StudentDirectory {
+  - students_ : map<string, Student>
+  + add(student : Student) : bool
+  + find(id : string) : Student*
+  + contains(id : string) : bool
+  + all() : vector<Student>
+}
+
+class Registration {
+  - studentId_ : string
+  - classYear_ : int
+  - workshopId_ : string
+  - status_ : RegistrationStatus
+  + getStudentId() : string
+  + getClassYear() : int
+  + getStatus() : RegistrationStatus
+  + setStatus(status : RegistrationStatus) : void
+}
+
+abstract class Workshop {
+  - id_ : string
+  - name_ : string
+  # confirmed_ : vector<Registration>
+  + {abstract} clone() : unique_ptr<Workshop>
+  + {abstract} getType() : WorkshopType
+  + {abstract} hasSeatLimit() : bool
+  + {abstract} getCapacity() : int
+  + {abstract} getRemainingSeats() : int
+  + {abstract} isFull() : bool
+  + getId() : string
+  + getName() : string
+  + hasStudent(studentId : string) : bool
+  + isConfirmed(studentId : string) : bool
+  + addConfirmed(student : Student) : bool
+  + removeConfirmed(studentId : string) : bool
+  + getPolicy() : WaitlistPolicy*
+  + getWaitlist() : deque<Registration>
+  + getWaitlistPosition(studentId : string) : int
+  + addToWaitlist(student : Student) : int
+  + restoreWaitlisted(student : Student) : bool
+  + removeFromWaitlist(studentId : string) : bool
+  + promoteFromWaitlist() : string
+}
+note right of Workshop
+  The base class behaves as a workshop
+  with no waitlist. InPersonWorkshop
+  overrides every waitlist operation.
+end note
+
+class InPersonWorkshop {
+  - capacity_ : int
+  - policy_ : WaitlistPolicy*
+  - waitlist_ : deque<Registration>
+  + isFull() : bool
+  + addToWaitlist(student : Student) : int
+  + promoteFromWaitlist() : string
+}
+
+class OnlineWorkshop {
+  + hasSeatLimit() : bool = false
+  + isFull() : bool = false
+}
+
+abstract class WaitlistPolicy {
+  + {abstract} getType() : WaitlistPolicyType
+  + getName() : string
+  + {abstract} insertPosition(waitlist : deque<Registration>, newcomer : Registration) : size_t
+  + {static} get(type : WaitlistPolicyType) : WaitlistPolicy&
+}
+class FcfsPolicy {
+  + insertPosition(...) : size_t
+}
+class PriorityPolicy {
+  + insertPosition(...) : size_t
+}
+
+interface Storage {
+  + loadStudents() : vector<Student>
+  + loadWorkshops(students : StudentDirectory) : vector<unique_ptr<Workshop>>
+  + saveWorkshops(workshops : vector<unique_ptr<Workshop>>) : void
+}
+
+class FileStorage {
+  - dataPath_ : string
+  - studentsPath_ : string
+}
+
+class RegistrationService {
+  - mutex_ : std::mutex
+  - students_ : StudentDirectory
+  - workshops_ : map<string, unique_ptr<Workshop>>
+  + createInPersonWorkshop(id, name, capacity : int, policy : WaitlistPolicyType) : CreateOutcome
+  + createOnlineWorkshop(id, name) : CreateOutcome
+  + listWorkshops() : vector<WorkshopSummary>
+  + listStudents() : vector<Student>
+  + findStudent(studentId : string) : optional<Student>
+  + registerStudent(studentId : string, workshopId : string) : RegisterResult
+  + cancel(studentId : string, workshopId : string) : CancelResult
+  + getStatus(studentId : string, workshopId : string) : StatusResult
+  + getRoster(workshopId : string) : RosterView
+  - snapshotWith(changed : Workshop) : vector<unique_ptr<Workshop>>
+}
+
+class ConsoleIO {
+  + readLine(prompt : string) : string
+  + readId(prompt : string) : string
+  + readWorkshopName(prompt : string) : string
+  + readIntInRange(prompt : string, min : int, max : int) : int
+  + print(line : string) : void
+}
+
+abstract class Menu {
+  + run() : void
+  # {abstract} title() : string
+  # {abstract} options() : vector<string>
+  # {abstract} handleChoice(choice : int) : void
+  # backLabel() : string
+  # printWorkshopTable() : void
+}
+
+class MainMenu
+class StudentMenu {
+  - registerForWorkshop() : void
+  - viewStatus() : void
+  - cancelRegistration() : void
+}
+class AdminMenu {
+  - createWorkshop() : void
+  - viewRoster() : void
+  - viewStudents() : void
+  - runSimulation() : void
+}
+
+class ConcurrencySimulator {
+  + run(workshopId : string, distinctStudents : int, duplicateRequests : int) : SimulationReport
+}
+class SimulationReport {
+  + passed() : bool
+  + toLines() : vector<string>
+}
+
+Registration --> RegistrationStatus
+Registration ..> Student : <<built from>>
+StudentDirectory "1" *-- "0..*" Student
+Workshop "1" *-- "0..*" Registration
+Workshop <|-- InPersonWorkshop
+Workshop <|-- OnlineWorkshop
+Workshop --> WorkshopType
+InPersonWorkshop --> "1" WaitlistPolicy : policy_
+WaitlistPolicy <|-- FcfsPolicy
+WaitlistPolicy <|-- PriorityPolicy
+WaitlistPolicy --> WaitlistPolicyType
+RegistrationService "1" *-- "1" StudentDirectory
+RegistrationService "1" *-- "0..*" Workshop
+RegistrationService --> "1" Storage
+Storage <|.. FileStorage
+Menu <|-- MainMenu
+Menu <|-- StudentMenu
+Menu <|-- AdminMenu
+Menu --> "1" RegistrationService
+Menu --> "1" ConsoleIO
+MainMenu --> "2" Menu : studentMenu_, adminMenu_
+AdminMenu ..> ConcurrencySimulator : <<create>>
+ConcurrencySimulator --> "1" RegistrationService
+ConcurrencySimulator ..> SimulationReport : <<create>>
+
+note "Result types in Types.h: CreateOutcome, RegisterResult,\nCancelResult, StatusResult, WorkshopSummary, RosterView.\nInMemoryStorage (test double) also implements Storage." as N1
+@enduml

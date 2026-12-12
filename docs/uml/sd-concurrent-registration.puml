@@ -1,0 +1,37 @@
+@startuml sd-concurrent-registration
+title Two students request the last seat of W02 at the same time
+participant "thread 1\n(student S1)" as T1
+participant "thread 2\n(student S2)" as T2
+participant ":RegistrationService" as Service
+participant "updated:InPersonWorkshop" as W
+participant ":Storage" as Storage
+
+note over Service, W : W02: capacity 3, 2 confirmed (1 seat left)
+
+par
+  T1 -> Service : registerStudent("S1", "W02")
+else
+  T2 -> Service : registerStudent("S2", "W02")
+end
+
+critical thread 1 holds mutex_ (thread 2 waits at lock)
+  Service -> W : hasStudent("S1"), isFull()
+  W --> Service : false, false
+  Service -> W : addConfirmed(student S1)
+  Service -> Storage : saveWorkshops(snapshotWith(updated))
+  Service -> Service : commit
+  Service --> T1 : RegisterResult{Confirmed}
+end
+
+critical thread 2 holds mutex_
+  Service -> W : hasStudent("S2"), isFull()
+  W --> Service : false, true
+  Service -> W : addToWaitlist(student S2)
+  W --> Service : 1
+  Service -> Storage : saveWorkshops(snapshotWith(updated))
+  Service -> Service : commit
+  Service --> T2 : RegisterResult{Waitlisted, 1}
+end
+
+note over T1, Storage : Whichever thread locks first gets the seat; the other is waitlisted.\nConfirmed never exceeds capacity and no student appears twice.
+@enduml

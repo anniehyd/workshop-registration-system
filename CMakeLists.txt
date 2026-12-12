@@ -15,7 +15,11 @@ endif()
 
 add_library(workshop_core
   src/Registration.cpp
+  src/StudentDirectory.cpp
+  src/WaitlistPolicy.cpp
   src/Workshop.cpp
+  src/InPersonWorkshop.cpp
+  src/OnlineWorkshop.cpp
   src/RegistrationService.cpp
   src/FileStorage.cpp
   src/ConcurrencySimulator.cpp
@@ -32,7 +36,7 @@ add_executable(workshop_app src/main.cpp)
 target_link_libraries(workshop_app PRIVATE workshop_core)
 
 enable_testing()
-foreach(test_name test_workshop test_registration_service test_menus test_file_storage test_concurrency)
+foreach(test_name test_workshop test_waitlist_policy test_registration_service test_menus test_file_storage test_concurrency)
   add_executable(${test_name} tests/${test_name}.cpp)
   target_include_directories(${test_name} PRIVATE tests)
   target_link_libraries(${test_name} PRIVATE workshop_core)

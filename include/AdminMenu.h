@@ -13,5 +13,7 @@ protected:
 private:
     void createWorkshop();
     void viewRoster();
+    void viewStudents();
     void runSimulation();
+    std::string describe(const std::string& studentId) const;  // "S1003 (Chloe Park, year 4)"
 };

@@ -5,7 +5,9 @@
 
 struct SimulationReport {
     std::string workshopId;
-    int capacity = 0;
+    WorkshopType type = WorkshopType::InPerson;
+    int capacity = kNoSeatLimit;  // kNoSeatLimit for online workshops
+    std::string policyName;       // empty for online workshops
     int distinctStudents = 0;
     int duplicateRequests = 0;
     int confirmedCount = 0;
@@ -15,7 +17,7 @@ struct SimulationReport {
     bool capacityRespected = false;
     bool noDuplicateRecords = false;
     bool resultsMatchRoster = false;
-    bool waitlistPositionsUnique = false;
+    bool waitlistOrderValid = false;  // FCFS: positions are exactly 1..k; Priority: class years never increase
     std::vector<std::string> errors;  // why the simulation could not run, if it could not
 
     bool passed() const;
@@ -25,11 +27,10 @@ struct SimulationReport {
 class ConcurrencySimulator {
 public:
     explicit ConcurrencySimulator(RegistrationService& service);
-    // Registers `distinctStudents` new IDs (<prefix>-001, <prefix>-002, ...) plus `duplicateRequests`
-    // extra requests that reuse <prefix>-001, each on its own std::thread, all released at the same moment.
-    // The workshop must already exist and have no registrations.
-    SimulationReport run(const std::string& workshopId, int distinctStudents, int duplicateRequests,
-                         const std::string& idPrefix = "SIM");
+    // Registers the first `distinctStudents` students of the student list (sorted by ID), plus
+    // `duplicateRequests` extra requests that reuse the first of them, each on its own std::thread,
+    // all released at the same moment. The workshop must already exist and have no registrations.
+    SimulationReport run(const std::string& workshopId, int distinctStudents, int duplicateRequests);
 
 private:
     RegistrationService& service_;

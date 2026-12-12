@@ -1,0 +1,46 @@
+@startuml sd-create-workshop
+actor Admin
+participant ":AdminMenu" as Menu
+participant ":ConsoleIO" as IO
+participant ":RegistrationService" as Service
+participant ":Storage" as Storage
+
+Admin -> Menu : select "Create a workshop"
+Menu -> IO : readId("New workshop ID: ")
+IO --> Menu : workshopId
+Menu -> IO : readWorkshopName("Workshop name: ")
+IO --> Menu : name
+Menu -> IO : readIntInRange("Type (1 = In-person, 2 = Online): ", 1, 2)
+IO --> Menu : type
+alt in-person
+  Menu -> IO : readIntInRange("Capacity (1-1000): ", 1, 1000)
+  IO --> Menu : capacity
+  Menu -> IO : readIntInRange("Waitlist policy (1 = FCFS, 2 = Priority): ", 1, 2)
+  IO --> Menu : policy
+  Menu -> Service : createInPersonWorkshop(workshopId, name, capacity, policy)
+else online
+  Menu -> Service : createOnlineWorkshop(workshopId, name)
+end
+activate Service
+note right of Service : lock mutex_ (std::lock_guard)
+alt invalid input
+  Service --> Menu : InvalidInput
+else workshop ID already exists
+  Service --> Menu : DuplicateId
+else valid and new
+  Service -> Service : new InPersonWorkshop(...) or OnlineWorkshop(...)
+  Service -> Storage : saveWorkshops(snapshotWith(newWorkshop))
+  alt save succeeds
+    Storage --> Service
+    Service -> Service : workshops_.emplace(workshopId, newWorkshop)
+    Service --> Menu : Created
+  else save fails
+    Storage --> Service : StorageError
+    Service --> Menu : StorageError (nothing changed)
+  end
+end
+note right of Service : unlock mutex_
+deactivate Service
+Menu -> IO : print(result message)
+IO --> Admin : message shown
+@enduml
