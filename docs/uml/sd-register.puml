@@ -1,4 +1,5 @@
 @startuml sd-register
+skinparam dpi 200
 actor Student
 participant ":StudentMenu" as Menu
 participant ":ConsoleIO" as IO
