@@ -22,7 +22,7 @@ participant ":ConsoleIO" as IO
 participant ":RegistrationService" as Service
 participant "students_ :\nStudentDirectory" as Dir
 
-Admin -> Menu : select "View all students"
+Admin -> Menu : select "View students"
 Menu -> Service : listStudents()
 
 critical Service holds mutex_ (std::lock_guard)

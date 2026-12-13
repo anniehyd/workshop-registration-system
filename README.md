@@ -57,7 +57,7 @@ g++ -std=c++17 -Wall -Wextra -Iinclude src/*.cpp -pthread -o workshop_app
 | Menu | Options |
 | --- | --- |
 | Student | Browse workshops · Register for a workshop · View my registration status · Cancel a registration |
-| Admin | Create a workshop · View all workshops · View workshop roster · View all students · Simulate concurrent registrations |
+| Admin | Create a workshop · View all workshops · View workshop roster · View students · Simulate concurrent registrations |
 
 Creating a workshop asks for the type (in-person or online); an in-person workshop also asks for the capacity and the waitlist policy.
 
