@@ -21,6 +21,7 @@ package "User Interface" {
   abstract class Menu {
     # service_ : RegistrationService&
     # io_ : ConsoleIO&
+    + Menu(service : RegistrationService&, io : ConsoleIO&)
     + run() : void
     # {abstract} title() : string
     # {abstract} options() : vector<string>
@@ -31,13 +32,26 @@ package "User Interface" {
   class MainMenu {
     - studentMenu_ : Menu&
     - adminMenu_ : Menu&
+    + MainMenu(service : RegistrationService&, io : ConsoleIO&, studentMenu : Menu&, adminMenu : Menu&)
+    # title() : string
+    # options() : vector<string>
+    # handleChoice(choice : int) : void
+    # backLabel() : string
   }
   class StudentMenu {
+    + StudentMenu(service : RegistrationService&, io : ConsoleIO&)
+    # title() : string
+    # options() : vector<string>
+    # handleChoice(choice : int) : void
     - registerForWorkshop() : void
     - viewStatus() : void
     - cancelRegistration() : void
   }
   class AdminMenu {
+    + AdminMenu(service : RegistrationService&, io : ConsoleIO&)
+    # title() : string
+    # options() : vector<string>
+    # handleChoice(choice : int) : void
     - createWorkshop() : void
     - viewRoster() : void
     - viewStudents() : void
@@ -45,12 +59,18 @@ package "User Interface" {
     - describe(studentId : string) : string
   }
   class ConsoleIO {
+    - in_ : istream&
+    - out_ : ostream&
+    + ConsoleIO(in : istream&, out : ostream&)
     + readLine(prompt : string) : string
     + readId(prompt : string) : string
     + readWorkshopName(prompt : string) : string
     + readIntInRange(prompt : string, min : int, max : int) : int
     + print(line : string) : void
     + out() : ostream&
+  }
+  class InputClosed <<exception>> {
+    + InputClosed()
   }
 }
 
@@ -60,6 +80,7 @@ package "Service" {
     - mutex_ : std::mutex
     - students_ : StudentDirectory
     - workshops_ : map<string, unique_ptr<Workshop>>
+    + RegistrationService(storage : Storage&)
     + createInPersonWorkshop(workshopId : string, name : string, capacity : int, policy : WaitlistPolicyType) : CreateOutcome
     + createOnlineWorkshop(workshopId : string, name : string) : CreateOutcome
     + listWorkshops() : vector<WorkshopSummary>
@@ -77,12 +98,25 @@ package "Service" {
 package "Concurrency Demo" {
   class ConcurrencySimulator {
     - service_ : RegistrationService&
+    + ConcurrencySimulator(service : RegistrationService&)
     + run(workshopId : string, distinctStudents : int, duplicateRequests : int) : SimulationReport
   }
-  class SimulationReport {
+  class SimulationReport <<struct>> {
+    + workshopId : string
+    + type : WorkshopType
+    + capacity : int
+    + policyName : string
+    + distinctStudents : int
+    + duplicateRequests : int
     + confirmedCount : int
     + waitlistedCount : int
     + alreadyRegisteredCount : int
+    + otherCount : int
+    + capacityRespected : bool
+    + noDuplicateRecords : bool
+    + resultsMatchRoster : bool
+    + waitlistOrderValid : bool
+    + errors : vector<string>
     + passed() : bool
     + toLines() : vector<string>
   }
@@ -93,6 +127,7 @@ package "Domain" {
     - id_ : string
     - name_ : string
     # confirmed_ : vector<Registration>
+    + Workshop(id : string, name : string)
     + {abstract} clone() : unique_ptr<Workshop>
     + {abstract} getType() : WorkshopType
     + {abstract} hasSeatLimit() : bool
@@ -120,6 +155,7 @@ package "Domain" {
     - capacity_ : int
     - policy_ : const WaitlistPolicy*
     - waitlist_ : deque<Registration>
+    + InPersonWorkshop(id : string, name : string, capacity : int, policy : WaitlistPolicyType)
     + clone() : unique_ptr<Workshop>
     + getType() : WorkshopType
     + hasSeatLimit() : bool
@@ -135,6 +171,7 @@ package "Domain" {
     + promoteFromWaitlist() : string
   }
   class OnlineWorkshop {
+    + OnlineWorkshop(id : string, name : string)
     + clone() : unique_ptr<Workshop>
     + getType() : WorkshopType
     + hasSeatLimit() : bool
@@ -147,6 +184,7 @@ package "Domain" {
     - classYear_ : int
     - workshopId_ : string
     - status_ : RegistrationStatus
+    + Registration(student : Student, workshopId : string, status : RegistrationStatus)
     + getStudentId() : string
     + getClassYear() : int
     + getWorkshopId() : string
@@ -157,6 +195,7 @@ package "Domain" {
     - id_ : string
     - name_ : string
     - classYear_ : int
+    + Student(id : string, name : string, classYear : int)
     + getId() : string
     + getName() : string
     + getClassYear() : int
@@ -164,7 +203,7 @@ package "Domain" {
   class StudentDirectory {
     - students_ : map<string, Student>
     + add(student : Student) : bool
-    + find(id : string) : Student*
+    + find(id : string) : const Student*
     + contains(id : string) : bool
     + all() : vector<Student>
     + size() : size_t
@@ -184,19 +223,86 @@ package "Waitlist Policies" {
     + {abstract} getType() : WaitlistPolicyType
     + getName() : string
     + {abstract} insertPosition(waitlist : deque<Registration>, newcomer : Registration) : size_t
-    + {static} get(type : WaitlistPolicyType) : WaitlistPolicy&
+    + {static} get(type : WaitlistPolicyType) : const WaitlistPolicy&
   }
   class FcfsPolicy {
     + getType() : WaitlistPolicyType
-    + insertPosition(waitlist, newcomer) : size_t
+    + insertPosition(waitlist : deque<Registration>, newcomer : Registration) : size_t
   }
   class PriorityPolicy {
     + getType() : WaitlistPolicyType
-    + insertPosition(waitlist, newcomer) : size_t
+    + insertPosition(waitlist : deque<Registration>, newcomer : Registration) : size_t
   }
   enum WaitlistPolicyType {
     FirstComeFirstServed
     Priority
+  }
+}
+
+class "std::runtime_error" as RuntimeError <<library>>
+
+package "Result Types (Types.h)" as Results {
+  class RegisterResult <<struct>> {
+    + outcome : RegisterOutcome
+    + waitlistPosition : int
+  }
+  class CancelResult <<struct>> {
+    + outcome : CancelOutcome
+    + promotedStudentId : string
+  }
+  class StatusResult <<struct>> {
+    + outcome : StatusOutcome
+    + waitlistPosition : int
+  }
+  class WorkshopSummary <<struct>> {
+    + id : string
+    + name : string
+    + type : WorkshopType
+    + capacity : int
+    + confirmedCount : int
+    + remainingSeats : int
+    + waitlistSize : int
+    + policyName : string
+  }
+  class RosterView <<struct>> {
+    + found : bool
+    + id : string
+    + name : string
+    + type : WorkshopType
+    + capacity : int
+    + policyName : string
+    + confirmed : vector<string>
+    + waitlist : vector<string>
+  }
+  enum CreateOutcome {
+    Created
+    DuplicateId
+    InvalidInput
+  }
+  enum RegisterOutcome {
+    Confirmed
+    Waitlisted
+    AlreadyRegistered
+    UnknownStudent
+    WorkshopNotFound
+    InvalidInput
+  }
+  enum CancelOutcome {
+    CancelledConfirmed
+    CancelledConfirmedAndPromoted
+    CancelledWaitlisted
+    NotRegistered
+    UnknownStudent
+    WorkshopNotFound
+    InvalidInput
+  }
+  enum StatusOutcome {
+    Confirmed
+    Waitlisted
+    NotRegistered
+    UnknownStudent
+    WorkshopNotFound
+    InvalidInput
   }
 }
 
@@ -209,6 +315,7 @@ package "Storage" {
   class FileStorage {
     - dataPath_ : string
     - studentsPath_ : string
+    + FileStorage(dataPath : string, studentsPath : string)
     + loadStudents() : vector<Student>
     + loadWorkshops(students : StudentDirectory) : WorkshopList
     + saveWorkshops(workshops : WorkshopList) : void
@@ -216,10 +323,22 @@ package "Storage" {
     + getStudentsPath() : string
   }
   class InMemoryStorage <<test double>> {
+    - students_ : vector<Student>
+    - data_ : WorkshopList
+    - failNextSave_ : bool
+    - saveCount_ : int
     + loadStudents() : vector<Student>
     + loadWorkshops(students : StudentDirectory) : WorkshopList
     + saveWorkshops(workshops : WorkshopList) : void
+    + setStudents(students : vector<Student>) : void
+    + addStudent(student : Student) : void
+    + setInitialData(workshops : WorkshopList) : void
     + failNextSave() : void
+    + saveCount() : int
+    + savedData() : WorkshopList
+  }
+  class StorageError <<exception>> {
+    + StorageError(message : string)
   }
 }
 
@@ -239,7 +358,7 @@ ConcurrencySimulator ..> SimulationReport : <<create>>
 ' ---- Service ----
 RegistrationService "1" *-- "0..*" Workshop
 RegistrationService "1" *-- "1" StudentDirectory
-RegistrationService --> "1" Storage
+RegistrationService -down-> "1" Storage
 
 ' ---- Domain ----
 Workshop <|-- InPersonWorkshop
@@ -256,14 +375,30 @@ WaitlistPolicy <|-- FcfsPolicy
 WaitlistPolicy <|-- PriorityPolicy
 WaitlistPolicy ..> WaitlistPolicyType
 
+' ---- Results ----
+RegistrationService .down.> Results : <<returns>>
+RegisterResult ..> RegisterOutcome
+CancelResult ..> CancelOutcome
+StatusResult ..> StatusOutcome
+
+' ---- Exceptions ----
+RuntimeError <|-- StorageError
+RuntimeError <|-- InputClosed
+Storage ..> StorageError : <<throws>>
+ConsoleIO ..> InputClosed : <<throws>>
+
+' ---- layout hints ----
+Results -[hidden]right- Storage
+
 ' ---- Storage ----
 Storage <|.. FileStorage
 Storage <|.. InMemoryStorage
 
 legend right
   WorkshopList = vector<unique_ptr<Workshop>>
-  Result types (Types.h): CreateOutcome, RegisterResult,
-  CancelResult, StatusResult, WorkshopSummary, RosterView
+  kNoSeatLimit = -1 (capacity and seats of an online workshop)
+  Input rules (Validation.h, free functions): isValidId,
+  isValidName, isValidCapacity, isValidClassYear
   InMemoryStorage is used only by the tests
 endlegend
 @enduml

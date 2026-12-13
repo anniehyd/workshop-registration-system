@@ -57,7 +57,7 @@ g++ -std=c++17 -Wall -Wextra -Iinclude src/*.cpp -pthread -o workshop_app
 | Menu | Options |
 | --- | --- |
 | Student | Browse workshops · Register for a workshop · View my registration status · Cancel a registration |
-| Admin | Create a workshop · View all workshops · View workshop roster · View all students · Simulate concurrent registrations |
+| Admin | Create a workshop · View all workshops · View workshop roster · View students · Simulate concurrent registrations |
 
 Creating a workshop asks for the type (in-person or online); an in-person workshop also asks for the capacity and the waitlist policy.
 
@@ -164,7 +164,7 @@ OOP principles used:
 - **Dependency inversion:** `RegistrationService` depends on the abstract `Storage`, so tests use `InMemoryStorage` and the program uses `FileStorage`.
 - **Single responsibility:** the interface never applies business rules, the service never prints, and storage only reads and writes.
 
-UML diagrams are in `docs/uml/`: use case diagram, class diagram, and sequence diagrams for Register, Cancel, Create Workshop and Concurrent Registration. Use case descriptions are in `docs/use-cases.md`. Re-export the PNGs from the `.puml` sources after a change (for example `plantuml docs/uml/*.puml`).
+UML diagrams are in `docs/uml/`: use case diagram, class diagram, and sequence diagrams for all eight use cases (Browse Workshops, Register, View Registration Status, Cancel, Create Workshop, View Workshop Roster, View Students, Concurrent Registration). Use case descriptions are in `docs/use-cases.md`. Re-export the PNGs from the `.puml` sources after a change (for example `plantuml docs/uml/*.puml`).
 
 ## Team
 

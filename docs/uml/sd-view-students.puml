@@ -1,0 +1,49 @@
+@startuml sd-view-students
+skinparam dpi 200
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
+skinparam ParticipantBackgroundColor #FFFFFF
+skinparam ParticipantBorderColor #444444
+skinparam ActorBorderColor #444444
+skinparam ArrowColor #444444
+skinparam SequenceLifeLineBorderColor #888888
+skinparam SequenceGroupBorderColor #444444
+skinparam NoteBorderColor #888888
+skinparam NoteBackgroundColor #FFFDE7
+autonumber
+hide footbox
+
+title View Students (Admin menu option 4)
+
+actor Admin
+participant ":AdminMenu" as Menu
+participant ":ConsoleIO" as IO
+participant ":RegistrationService" as Service
+participant "students_ :\nStudentDirectory" as Dir
+
+Admin -> Menu : select "View students"
+Menu -> Service : listStudents()
+
+critical Service holds mutex_ (std::lock_guard)
+  Service -> Dir : all()
+  Dir --> Service : vector<Student> (sorted by ID)
+end
+Service --> Menu : vector<Student>
+
+Menu -> IO : print("Students (n):")
+alt no students
+  Menu -> IO : print("  (none)")
+else one or more students
+  loop for each Student s
+    Menu -> Menu : s.getId(), s.getName(), s.getClassYear()
+    Menu -> IO : print("  {id} ({name}, year {classYear})")
+  end
+end
+IO --> Admin : student list shown
+
+note over Menu, Dir
+  Read only: students are loaded once from data/students.txt at start-up
+  and are never changed by the program.
+end note
+@enduml
