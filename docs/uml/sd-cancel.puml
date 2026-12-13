@@ -3,6 +3,8 @@ actor Student
 participant ":StudentMenu" as Menu
 participant ":ConsoleIO" as IO
 participant ":RegistrationService" as Service
+participant ":StudentDirectory" as Dir
+participant "stored:Workshop" as Stored
 participant "updated:Workshop\n(InPerson or Online)" as W
 participant ":Storage" as Storage
 
@@ -13,33 +15,45 @@ Menu -> IO : readId("Workshop ID: ")
 IO --> Menu : workshopId
 Menu -> Service : cancel(studentId, workshopId)
 activate Service
+break invalid ID format (isValidId fails, checked before locking)
+  Service --> Menu : CancelResult{InvalidInput}
+end
 note right of Service : lock mutex_ (std::lock_guard)
-alt student unknown
+Service -> Dir : contains(studentId)
+Dir --> Service : true or false
+break student unknown
   Service --> Menu : CancelResult{UnknownStudent}
-else workshop not found
+end
+break workshop not found in workshops_
   Service --> Menu : CancelResult{WorkshopNotFound}
-else student holds a confirmed seat
-  Service -> W : removeConfirmed(studentId)
+end
+Service -> Stored : clone()
+create W
+Stored -> W : <<create>> copy
+Stored --> Service : updated
+Service -> W : removeConfirmed(studentId)
+W --> Service : true or false
+alt student held a confirmed seat
   Service -> W : promoteFromWaitlist()
   alt in-person workshop with a non-empty waitlist
     W --> Service : promotedStudentId (the waitlist front: earliest joiner under FCFS,\nhighest class year under Priority)
-    Service -> Storage : saveWorkshops(snapshotWith(updated))
-    Service -> Service : commit updated into workshops_
-    Service --> Menu : CancelResult{CancelledConfirmedAndPromoted, promotedStudentId}
+    note right of Service : outcome = CancelledConfirmedAndPromoted
   else waitlist empty, or online workshop
     W --> Service : "" (no one promoted)
-    Service -> Storage : saveWorkshops(snapshotWith(updated))
-    Service -> Service : commit updated into workshops_
-    Service --> Menu : CancelResult{CancelledConfirmed}
+    note right of Service : outcome = CancelledConfirmed
   end
-else student is on the waitlist
+else student did not hold a confirmed seat
   Service -> W : removeFromWaitlist(studentId)
-  Service -> Storage : saveWorkshops(snapshotWith(updated))
-  Service -> Service : commit updated into workshops_
-  Service --> Menu : CancelResult{CancelledWaitlisted}
-else no active registration
-  Service --> Menu : CancelResult{NotRegistered}
+  W --> Service : true or false
+  break student was not on the waitlist either
+    Service --> Menu : CancelResult{NotRegistered} (nothing changed, nothing saved)
+  end
+  note right of Service : outcome = CancelledWaitlisted
 end
+Service -> Storage : saveWorkshops(snapshotWith(updated))
+Storage --> Service
+Service -> Service : commit updated into workshops_
+Service --> Menu : CancelResult{outcome, promotedStudentId}
 note right of Service : unlock mutex_\ncancellation and promotion are saved as one change
 deactivate Service
 Menu -> IO : print(result message)
