@@ -1,0 +1,77 @@
+@startuml sd-view-workshop-roster
+skinparam dpi 200
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
+skinparam ParticipantBackgroundColor #FFFFFF
+skinparam ParticipantBorderColor #444444
+skinparam ActorBorderColor #444444
+skinparam ArrowColor #444444
+skinparam SequenceLifeLineBorderColor #888888
+skinparam SequenceGroupBorderColor #444444
+skinparam NoteBorderColor #888888
+skinparam NoteBackgroundColor #FFFDE7
+autonumber
+hide footbox
+
+title View Workshop Roster (Admin menu option 3)
+
+actor Admin
+participant ":AdminMenu" as Menu
+participant ":ConsoleIO" as IO
+participant ":RegistrationService" as Service
+participant "w :\nWorkshop" as W
+participant "students_ :\nStudentDirectory" as Dir
+
+Admin -> Menu : select "View workshop roster"
+Menu -> IO : readId("Workshop ID: ")
+IO --> Menu : workshopId
+Menu -> Service : getRoster(workshopId)
+
+critical Service holds mutex_ (std::lock_guard)
+  alt workshop not in workshops_
+    Service --> Menu : RosterView{found = false}
+  else workshop found
+    Service -> W : getId(), getName(), getType(), getCapacity()
+    W --> Service : id, name, type, capacity
+    Service -> W : getPolicy()
+    W --> Service : policy (nullptr for online)
+    Service -> W : getConfirmed()
+    W --> Service : confirmed registrations (registration order)
+    Service -> W : getWaitlist()
+    W --> Service : waitlist (promotion order; empty for online)
+    Service --> Menu : RosterView{found = true, ...}
+  end
+end
+
+alt not found
+  Menu -> IO : print("Workshop {id} does not exist.")
+else found
+  Menu -> IO : print(header and "Confirmed (n/capacity):")
+  loop for each confirmed student ID (registration order)
+    Menu -> Menu : describe(studentId)
+    Menu -> Service : findStudent(studentId)
+    critical Service holds mutex_
+      Service -> Dir : find(studentId)
+      Dir --> Service : Student* or nullptr
+    end
+    Service --> Menu : optional<Student>
+    Menu -> IO : print("  k. {id} ({name}, year {classYear})")
+  end
+  alt online workshop
+    Menu -> IO : print("Waitlist: not used for online workshops.")
+  else in-person workshop
+    Menu -> IO : print("Waitlist (n):")
+    loop for each waitlisted student ID (promotion order)
+      Menu -> Menu : describe(studentId)\n(same findStudent steps as above)
+      Menu -> IO : print("  k. {id} ({name}, year {classYear})")
+    end
+  end
+end
+IO --> Admin : roster shown
+
+note over Menu, Dir
+  Read only: nothing is changed or saved.
+  An empty list is printed as "(none)".
+end note
+@enduml

@@ -1,0 +1,68 @@
+@startuml sd-view-registration-status
+skinparam dpi 200
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
+skinparam ParticipantBackgroundColor #FFFFFF
+skinparam ParticipantBorderColor #444444
+skinparam ActorBorderColor #444444
+skinparam ArrowColor #444444
+skinparam SequenceLifeLineBorderColor #888888
+skinparam SequenceGroupBorderColor #444444
+skinparam NoteBorderColor #888888
+skinparam NoteBackgroundColor #FFFDE7
+autonumber
+hide footbox
+
+title View Registration Status (Student menu option 3)
+
+actor Student
+participant ":StudentMenu" as Menu
+participant ":ConsoleIO" as IO
+participant ":RegistrationService" as Service
+participant "students_ :\nStudentDirectory" as Dir
+participant "w :\nWorkshop" as W
+
+Student -> Menu : select "View my registration status"
+Menu -> IO : readId("Student ID: ")
+IO --> Menu : studentId
+Menu -> IO : readId("Workshop ID: ")
+IO --> Menu : workshopId
+Menu -> Service : getStatus(studentId, workshopId)
+
+alt ID format invalid (checked before locking)
+  Service --> Menu : StatusResult{InvalidInput}
+else valid IDs
+  critical Service holds mutex_ (std::lock_guard)
+    Service -> Dir : contains(studentId)
+    Dir --> Service : true / false
+    alt student unknown
+      Service --> Menu : StatusResult{UnknownStudent}
+    else workshop not in workshops_
+      Service --> Menu : StatusResult{WorkshopNotFound}
+    else workshop found
+      Service -> W : isConfirmed(studentId)
+      W --> Service : true / false
+      alt confirmed
+        Service --> Menu : StatusResult{Confirmed}
+      else not confirmed
+        Service -> W : getWaitlistPosition(studentId)
+        W --> Service : position (0 = not on the waitlist)
+        alt position > 0
+          Service --> Menu : StatusResult{Waitlisted, position}
+        else position == 0
+          Service --> Menu : StatusResult{NotRegistered}
+        end
+      end
+    end
+  end
+end
+
+Menu -> IO : print(status message)
+IO --> Student : e.g. "S1003: WAITLISTED in W01 (position 1)."
+
+note over Menu, W
+  Read only: nothing is changed or saved.
+  Under Priority the position can move back if a higher class year joins later.
+end note
+@enduml

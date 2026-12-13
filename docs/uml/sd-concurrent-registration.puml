@@ -5,8 +5,12 @@ skinparam defaultFontName Arial
 skinparam sequenceMessageAlign center
 skinparam ParticipantBackgroundColor #FFFFFF
 skinparam ParticipantBorderColor #444444
+skinparam ActorBorderColor #444444
 skinparam ArrowColor #444444
-skinparam LifeLineBorderColor #888888
+skinparam SequenceLifeLineBorderColor #888888
+skinparam SequenceGroupBorderColor #444444
+skinparam NoteBorderColor #888888
+skinparam NoteBackgroundColor #FFFDE7
 autonumber
 hide footbox
 
@@ -26,6 +30,8 @@ par both requests arrive together
 else
   T2 -> Service : registerStudent("S2", "W02")
 end
+
+Service -> Service : isValidId() on both IDs of each request\n(format check only, done before locking)
 
 critical thread 1 holds mutex_ (thread 2 is blocked at std::lock_guard)
   Service -> Dir : find("S1")

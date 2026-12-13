@@ -1,0 +1,59 @@
+@startuml sd-browse-workshops
+skinparam dpi 200
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
+skinparam ParticipantBackgroundColor #FFFFFF
+skinparam ParticipantBorderColor #444444
+skinparam ActorBorderColor #444444
+skinparam ArrowColor #444444
+skinparam SequenceLifeLineBorderColor #888888
+skinparam SequenceGroupBorderColor #444444
+skinparam NoteBorderColor #888888
+skinparam NoteBackgroundColor #FFFDE7
+autonumber
+hide footbox
+
+title Browse Workshops (Student menu option 1; Admin menu option 2 uses the same method)
+
+actor Student
+participant ":StudentMenu" as Menu
+participant ":ConsoleIO" as IO
+participant ":RegistrationService" as Service
+participant "w :\nWorkshop" as W
+
+Student -> Menu : select "Browse workshops"
+Menu -> Menu : printWorkshopTable()
+Menu -> Service : listWorkshops()
+
+critical Service holds mutex_ (std::lock_guard)
+  loop for each workshop w in workshops_ (sorted by ID)
+    Service -> W : getId(), getName(), getType()
+    W --> Service : id, name, type
+    Service -> W : getCapacity(), getRemainingSeats()
+    W --> Service : capacity, seats left (kNoSeatLimit for online)
+    Service -> W : getConfirmedCount(), getWaitlist().size()
+    W --> Service : confirmed count, waitlist size
+    Service -> W : getPolicy()
+    W --> Service : policy (nullptr for online)
+    Service -> Service : add WorkshopSummary
+  end
+end
+Service --> Menu : vector<WorkshopSummary>
+
+alt no workshops
+  Menu -> IO : print("No workshops available.")
+else one or more workshops
+  Menu -> IO : out()
+  IO --> Menu : ostream&
+  loop for each WorkshopSummary
+    Menu -> Menu : write one table row\n(ID, name, type, capacity, seats left, waitlist, policy)
+  end
+end
+IO --> Student : workshop table shown
+
+note over Menu, W
+  Read only: nothing is changed or saved.
+  Online workshops show "Unlimited" capacity and seats, and policy "-".
+end note
+@enduml
