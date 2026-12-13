@@ -1,11 +1,47 @@
 @startuml sd-create-workshop
+skinparam backgroundColor #000000
+skinparam shadowing false
+skinparam dpi 240
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 14
+skinparam defaultFontColor #F2F2F2
+skinparam defaultTextAlignment left
+skinparam ArrowColor #C8C8C8
+skinparam ArrowThickness 1.2
+skinparam maxMessageSize 380
+skinparam ParticipantPadding 18
+skinparam BoxPadding 12
+skinparam NoteBackgroundColor #111111
+skinparam NoteBorderColor #BDBDBD
+skinparam NoteFontColor #E6E6E6
+skinparam NoteBorderThickness 1.2
+skinparam sequence {
+  ArrowColor #C8C8C8
+  ArrowFontColor #F2F2F2
+  ActorBorderColor #C8C8C8
+  ActorBackgroundColor #000000
+  ActorFontColor #F2F2F2
+  ParticipantBorderColor #C8C8C8
+  ParticipantBackgroundColor #000000
+  ParticipantFontColor #F2F2F2
+  ParticipantBorderThickness 1.2
+  LifeLineBorderColor #BDBDBD
+  LifeLineBackgroundColor #000000
+  GroupBorderColor #BDBDBD
+  GroupBackgroundColor #111111
+  GroupBodyBackgroundColor #000000
+  GroupHeaderFontColor #F2F2F2
+  GroupFontColor #F2F2F2
+}
+hide footbox
+
 actor Admin
 participant ":AdminMenu" as Menu
 participant ":ConsoleIO" as IO
 participant ":RegistrationService" as Service
 participant ":Storage" as Storage
 
-Admin -> Menu : select "Create a workshop"
+Admin -> Menu : Select "Create a workshop"
 Menu -> IO : readId("New workshop ID: ")
 IO --> Menu : workshopId
 Menu -> IO : readWorkshopName("Workshop name: ")
@@ -22,32 +58,35 @@ else online workshop
   note over Menu, IO : No capacity or waitlist policy is requested.
 end
 
-Menu -> Service : createInPersonWorkshop(workshopId, name, capacity, policy)\nor createOnlineWorkshop(workshopId, name), based on type
-activate Service
-note right of Service : lock mutex_ (std::lock_guard)
+Menu -> Service : createInPersonWorkshop(workshopId, name, capacity, policy)\nor createOnlineWorkshop(workshopId, name)
+activate Service #222222
+Service -> Service : Validate ID and name;\nvalidate capacity for in-person
+
 alt invalid input
-  Service --> Menu : InvalidInput
+  Service --> Menu : InvalidInput (no lock acquired)
 else valid input
-  Service -> Service : construct selected Workshop subtype
-  Service -> Service : addWorkshop(newWorkshop)
+  Service -> Service : Acquire mutex_ (std::lock_guard)
+  Service -> Service : Construct selected Workshop subtype\nand call addWorkshop(newWorkshop)
   alt workshop ID already exists
+    Service -> Service : Release mutex_ (RAII)
     Service --> Menu : DuplicateId
   else new workshop ID
     Service -> Storage : saveWorkshops(snapshotWith(*newWorkshop))
     alt save succeeds
-      Storage --> Service
-      Service -> Service : workshops_.emplace(workshopId, move(newWorkshop))
+      Storage --> Service : Saved
+      Service -> Service : Commit newWorkshop to workshops_
+      Service -> Service : Release mutex_ (RAII)
       Service --> Menu : Created
     else save fails
       Storage --> Service : StorageError
+      Service -> Service : Release mutex_ during stack unwinding
       Service --> Menu : StorageError (nothing committed)
     end
   end
 end
-note right of Service : unlock mutex_
 deactivate Service
 
-note left of Menu : Menu::run() catches StorageError.
+note over Menu, IO : Menu::run() catches StorageError.
 Menu -> IO : print(result or save-error message)
-IO --> Admin : message shown
+IO --> Admin : Display message
 @enduml

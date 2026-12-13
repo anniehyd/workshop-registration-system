@@ -283,9 +283,11 @@ static void testOnlineSelectedFromMenu() {
 }
 
 static void testSimulationFromMenu() {
-    Harness h("2\n5\nW04\n5\n5\nW04\n5\n0\n0\n");
+    Harness h("2\n5\nW04\n6\n5\n5\nW04\n5\n0\n0\n");  // Only five students are loaded; retry six as five.
     h.service.createInPersonWorkshop("W04", "Concurrency Demo", 2, WaitlistPolicyType::FirstComeFirstServed);
     h.mainMenu.run();
+    CHECK(h.outputHas("Number of distinct students (2-5):"));
+    CHECK(h.outputHas("Please enter a whole number from 2 to 5."));
     CHECK(h.outputHas("Result: PASS"));
     CHECK(h.outputHas("5 distinct students + 2 duplicate requests"));
     CHECK(h.outputHas("Confirmed: 2 | Waitlisted: 3 | Already registered: 2 | Other: 0"));
@@ -293,6 +295,23 @@ static void testSimulationFromMenu() {
     const RosterView roster = h.service.getRoster("W04");
     CHECK_EQ(roster.confirmed.size(), std::size_t(2));
     CHECK_EQ(roster.waitlist.size(), std::size_t(3));
+}
+
+static void testSimulationNeedsAtLeastTwoStudents() {
+    for (int count = 0; count < 2; ++count) {
+        InMemoryStorage storage;
+        storage.setStudents(makeStudents("S", count));
+        RegistrationService service(storage);
+        std::istringstream in("5\n0\n");
+        std::ostringstream out;
+        ConsoleIO io(in, out);
+        AdminMenu menu(service, io);
+        menu.run();
+        CHECK(out.str().find("Simulation requires at least 2 students in the student list.") != std::string::npos);
+        CHECK(out.str().find("Workshop ID (must have no registrations):") == std::string::npos);
+        CHECK(out.str().find("Number of distinct students") == std::string::npos);
+        CHECK_EQ(storage.saveCount(), 0);
+    }
 }
 
 int main() {
@@ -317,5 +336,6 @@ int main() {
     testPrioritySelectedFromMenu();
     testOnlineSelectedFromMenu();
     testSimulationFromMenu();
+    testSimulationNeedsAtLeastTwoStudents();
     return testResult("test_menus");
 }

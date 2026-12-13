@@ -6,7 +6,7 @@
 std::string AdminMenu::title() const { return "Admin Menu"; }
 
 std::vector<std::string> AdminMenu::options() const {
-    return {"Create a workshop", "View all workshops", "View workshop roster", "View all students",
+    return {"Create a workshop", "View all workshops", "View workshop roster", "View students",
             "Simulate concurrent registrations"};
 }
 
@@ -97,8 +97,14 @@ void AdminMenu::viewStudents() {
 }
 
 void AdminMenu::runSimulation() {
+    const int availableStudents = static_cast<int>(service_.listStudents().size());
+    if (availableStudents < 2) {
+        io_.print("Simulation requires at least 2 students in the student list.");
+        return;
+    }
     const std::string wid = io_.readId("Workshop ID (must have no registrations): ");
-    const int students = io_.readIntInRange("Number of distinct students (2-200): ", 2, 200);
+    const int students = io_.readIntInRange(
+        "Number of distinct students (2-" + std::to_string(availableStudents) + "): ", 2, availableStudents);
     ConcurrencySimulator simulator(service_);
     const SimulationReport report = simulator.run(wid, students, 2);
     for (const std::string& line : report.toLines()) {
