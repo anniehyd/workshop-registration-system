@@ -1,0 +1,53 @@
+@startuml use-case-diagram
+left to right direction
+skinparam packageStyle rectangle
+actor Student
+actor Admin
+
+rectangle "Campus Workshop Registration System" {
+  usecase "Browse Workshops" as UC1
+  usecase "Register for Workshop" as UC2
+  usecase "View Registration Status" as UC3
+  usecase "Cancel Registration" as UC4
+  usecase "Create Workshop" as UC5
+  usecase "View Workshop Roster" as UC6
+  usecase "Run Concurrency Simulation" as UC7
+  usecase "View All Students" as UC8
+}
+
+Student -- UC1
+Student -- UC2
+Student -- UC3
+Student -- UC4
+UC1 -- Admin
+UC5 -- Admin
+UC6 -- Admin
+UC7 -- Admin
+UC8 -- Admin
+
+note left of Student
+  Register, view status and cancel
+  require an ID from the students file.
+end note
+
+note right of UC2
+  In-person: confirm if a seat is available;
+  otherwise join the waitlist using FCFS or
+  Priority (higher class year, then arrival).
+  Online: unlimited seats, always confirm.
+  Duplicate active registrations are rejected.
+end note
+
+note right of UC4
+  Cancelling a confirmed in-person seat
+  promotes the first waitlisted student, if any.
+  Leaving the waitlist keeps others in order.
+end note
+
+note right of UC5
+  Choose in-person (capacity and policy)
+  or online (no seat limit or waitlist).
+end note
+
+note right of UC8 : Student details are read-only.
+@enduml
