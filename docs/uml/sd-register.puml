@@ -4,42 +4,60 @@ participant ":StudentMenu" as Menu
 participant ":ConsoleIO" as IO
 participant ":RegistrationService" as Service
 participant ":StudentDirectory" as Dir
+participant "stored:Workshop" as Stored
 participant "updated:Workshop\n(InPerson or Online)" as W
 participant ":WaitlistPolicy" as Policy
 participant ":Storage" as Storage
 
 Student -> Menu : select "Register for a workshop"
+Menu -> Service : listWorkshops()
+Service --> Menu : workshop summaries
+break no workshops exist
+  Menu -> IO : print("No workshops available.")
+  IO --> Student : message shown
+end
 Menu -> IO : readId("Student ID: ")
 IO --> Menu : studentId
 Menu -> IO : readId("Workshop ID: ")
 IO --> Menu : workshopId
 Menu -> Service : registerStudent(studentId, workshopId)
 activate Service
+break invalid ID format (isValidId fails, checked before locking)
+  Service --> Menu : RegisterResult{InvalidInput}
+end
 note right of Service : lock mutex_ (std::lock_guard)
 Service -> Dir : find(studentId)
 Dir --> Service : student or nullptr
-alt student unknown
+break student unknown
   Service --> Menu : RegisterResult{UnknownStudent}
-else workshop not found
+end
+break workshop not found in workshops_
   Service --> Menu : RegisterResult{WorkshopNotFound}
-else student already has an active record (hasStudent)
+end
+Service -> Stored : hasStudent(studentId)
+Stored --> Service : true or false
+break student already has an active record
   Service --> Menu : RegisterResult{AlreadyRegistered}
-else seat available (!isFull — always true for OnlineWorkshop)
+end
+Service -> Stored : clone()
+create W
+Stored -> W : <<create>> copy
+Stored --> Service : updated
+Service -> W : isFull()
+W --> Service : true or false (always false for OnlineWorkshop)
+alt seat available
   Service -> W : addConfirmed(student)
-  Service -> Storage : saveWorkshops(snapshotWith(updated))
-  Storage --> Service
-  Service -> Service : commit updated into workshops_
-  Service --> Menu : RegisterResult{Confirmed}
+  W --> Service : true
 else in-person workshop full
   Service -> W : addToWaitlist(student)
-  W -> Policy : insertPosition(waitlist_, newcomer)
+  W -> Policy : insertPosition(waitlist_, entry)
   Policy --> W : index (FCFS: back; Priority: after every higher-or-equal class year)
   W --> Service : position = index + 1
-  Service -> Storage : saveWorkshops(snapshotWith(updated))
-  Storage --> Service
-  Service -> Service : commit updated into workshops_
-  Service --> Menu : RegisterResult{Waitlisted, position}
 end
+Service -> Storage : saveWorkshops(snapshotWith(updated))
+Storage --> Service
+Service -> Service : commit updated into workshops_
+Service --> Menu : RegisterResult{Confirmed} or RegisterResult{Waitlisted, position}
 note right of Service : unlock mutex_
 deactivate Service
 Menu -> IO : print(result message)
