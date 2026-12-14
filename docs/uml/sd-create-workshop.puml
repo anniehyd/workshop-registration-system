@@ -1,15 +1,29 @@
 @startuml sd-create-workshop
-skinparam backgroundColor white
-skinparam defaultFontName "DejaVu Sans"
-skinparam dpi 270
+skinparam dpi 200
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
+skinparam ParticipantBackgroundColor #FFFFFF
+skinparam ParticipantBorderColor #444444
+skinparam ActorBorderColor #444444
+skinparam ArrowColor #444444
+skinparam SequenceLifeLineBorderColor #888888
+skinparam SequenceGroupBorderColor #444444
+skinparam NoteBorderColor #888888
+skinparam NoteBackgroundColor #FFFDE7
+autonumber
+hide footbox
+
+title Create Workshop (Admin menu option 1)
 
 actor Admin
 participant ":AdminMenu" as Menu
 participant ":ConsoleIO" as IO
 participant ":RegistrationService" as Service
+participant "workshop :\nWorkshop" as W
 participant ":Storage" as Storage
 
-Admin -> Menu : Select "Create a workshop"
+Admin -> Menu : select "Create a workshop"
 Menu -> Menu : createWorkshop()
 Menu -> IO : readId("New workshop ID: ")
 IO --> Menu : wid
@@ -18,45 +32,50 @@ IO --> Menu : name
 Menu -> IO : readIntInRange(typePrompt, 1, 2)
 IO --> Menu : type
 
-alt type = 1 (in-person)
-    Menu -> IO : readIntInRange(capacityPrompt, 1, 1000)
-    IO --> Menu : capacity
-    Menu -> IO : readIntInRange(policyPrompt, 1, 2)
-    IO --> Menu : policyChoice (1 = FCFS, 2 = Priority)
-    Menu -> Menu : Set policy from policyChoice
-    Menu -> Service : createInPersonWorkshop(wid, name, capacity, policy)
-else type = 2 (online)
-    Menu -> Service : createOnlineWorkshop(wid, name)
+alt type == 1 (in-person)
+  Menu -> IO : readIntInRange(capacityPrompt, 1, 1000)
+  IO --> Menu : capacity
+  Menu -> IO : readIntInRange(policyPrompt, 1, 2)
+  IO --> Menu : policyChoice
+  note right of Menu
+    policy = FirstComeFirstServed if policyChoice == 1,
+    otherwise Priority
+  end note
+  Menu -> Service : createInPersonWorkshop(wid, name, capacity, policy)
+else type == 2 (online)
+  Menu -> Service : createOnlineWorkshop(wid, name)
 end
 
-activate Service
-alt invalid ID, name or in-person capacity
-    Service --> Menu : CreateOutcome::InvalidInput
+alt invalid ID, name or capacity (isValidId, isValidWorkshopName,\nisValidCapacity; checked before locking)
+  Service --> Menu : CreateOutcome::InvalidInput
 else valid input
-    note right of Service
-      std::lock_guard holds mutex_
-      until return or exception.
-    end note
-    Service -> Service : Construct the selected workshop
+  critical Service holds mutex_ (std::lock_guard)
+    create W
+    Service -> W : <<create>> InPersonWorkshop(wid, name, capacity, policy)\nor OnlineWorkshop(wid, name)
     Service -> Service : addWorkshop(workshop)
-    alt ID already exists
-        Service --> Menu : CreateOutcome::DuplicateId
-    else new ID
-        Service -> Service : snapshot = snapshotWith(*workshop)
-        Service -> Storage : saveWorkshops(snapshot)
-        alt save succeeds
-            Storage --> Service
-            Service -> Service : workshops_.emplace(id,\nstd::move(workshop))
-            Service --> Menu : CreateOutcome::Created
-        else save fails
-            Storage --> Service : throws StorageError
-            Service --> Menu : StorageError (no workshop added)
-            note over Menu, IO : Menu::run() catches StorageError.
-        end
+    Service -> W : getId()
+    W --> Service : id
+    break ID already in workshops_
+      Service --> Menu : CreateOutcome::DuplicateId
     end
+    Service -> Service : snapshotWith(*workshop)
+    Service -> Storage : saveWorkshops(snapshot)
+    break saving fails
+      Storage --> Service : throws StorageError
+      Service --> Menu : StorageError propagates\n(nothing added; caught in Menu::run())
+    end
+    Storage --> Service
+    Service -> Service : workshops_.emplace(id, move(workshop))
+    Service --> Menu : CreateOutcome::Created
+  end
 end
-deactivate Service
 
-Menu -> IO : print(message)
-IO --> Admin : Display message
+Menu -> IO : print(result message)
+IO --> Admin : message shown
+
+note over Menu, Storage
+  Result messages: "Workshop {wid} created: ...", "A workshop with ID {wid} already exists."
+  or "Invalid input.". After a StorageError, Menu::run() prints
+  "Error: could not save data (...). The operation was not applied."
+end note
 @enduml

@@ -1,0 +1,151 @@
+@startuml class-diagram-part4-storage-results
+skinparam dpi 200
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam nodesep 40
+skinparam ranksep 50
+skinparam defaultFontName Arial
+skinparam classFontStyle bold
+skinparam ArrowColor #444444
+skinparam ClassBorderColor #444444
+skinparam PackageBorderColor #888888
+skinparam PackageBackgroundColor #FAFAFA
+skinparam ClassBackgroundColor #FFFFFF
+hide empty members
+skinparam linetype ortho
+skinparam wrapWidth 430
+
+title Class Diagram, Part 4 of 4: Storage and Result Types
+
+package "Storage" as Pkg4_0 {
+  interface Storage {
+    + loadStudents() : vector<Student>
+    + loadWorkshops(students : StudentDirectory) : WorkshopList
+    + saveWorkshops(workshops : WorkshopList) : void
+  }
+  class FileStorage {
+    - dataPath_ : string
+    - studentsPath_ : string
+    + FileStorage(dataPath : string, studentsPath : string)
+    + loadStudents() : vector<Student>
+    + loadWorkshops(students : StudentDirectory) : WorkshopList
+    + saveWorkshops(workshops : WorkshopList) : void
+    + getDataPath() : string
+    + getStudentsPath() : string
+  }
+  class InMemoryStorage <<test double>> {
+    - students_ : vector<Student>
+    - data_ : WorkshopList
+    - failNextSave_ : bool
+    - saveCount_ : int
+    + loadStudents() : vector<Student>
+    + loadWorkshops(students : StudentDirectory) : WorkshopList
+    + saveWorkshops(workshops : WorkshopList) : void
+    + setStudents(students : vector<Student>) : void
+    + addStudent(student : Student) : void
+    + setInitialData(workshops : WorkshopList) : void
+    + failNextSave() : void
+    + saveCount() : int
+    + savedData() : WorkshopList
+  }
+  class StorageError <<exception>> {
+    + StorageError(message : string)
+  }
+}
+
+package "Result Types (Types.h)" as Results {
+  class RegisterResult <<struct>> {
+    + outcome : RegisterOutcome
+    + waitlistPosition : int
+  }
+  class CancelResult <<struct>> {
+    + outcome : CancelOutcome
+    + promotedStudentId : string
+  }
+  class StatusResult <<struct>> {
+    + outcome : StatusOutcome
+    + waitlistPosition : int
+  }
+  class WorkshopSummary <<struct>> {
+    + id : string
+    + name : string
+    + type : WorkshopType
+    + capacity : int
+    + confirmedCount : int
+    + remainingSeats : int
+    + waitlistSize : int
+    + policyName : string
+  }
+  class RosterView <<struct>> {
+    + found : bool
+    + id : string
+    + name : string
+    + type : WorkshopType
+    + capacity : int
+    + policyName : string
+    + confirmed : vector<string>
+    + waitlist : vector<string>
+  }
+  enum CreateOutcome {
+    Created
+    DuplicateId
+    InvalidInput
+  }
+  enum RegisterOutcome {
+    Confirmed
+    Waitlisted
+    AlreadyRegistered
+    UnknownStudent
+    WorkshopNotFound
+    InvalidInput
+  }
+  enum CancelOutcome {
+    CancelledConfirmed
+    CancelledConfirmedAndPromoted
+    CancelledWaitlisted
+    NotRegistered
+    UnknownStudent
+    WorkshopNotFound
+    InvalidInput
+  }
+  enum StatusOutcome {
+    Confirmed
+    Waitlisted
+    NotRegistered
+    UnknownStudent
+    WorkshopNotFound
+    InvalidInput
+  }
+}
+
+' classes detailed in another part
+class RegistrationService <<see part 2>>
+class "std::runtime_error" as RuntimeError <<library>>
+
+RegistrationService -down-> "1" Storage
+RegistrationService .down.> Results : <<returns>>
+RegisterResult ..> RegisterOutcome
+CancelResult ..> CancelOutcome
+StatusResult ..> StatusOutcome
+RuntimeError <|-- StorageError
+Storage ..> StorageError : <<throws>>
+Storage <|.. FileStorage
+Storage <|.. InMemoryStorage
+
+' layout hints (invisible)
+FileStorage -[hidden]down- InMemoryStorage
+InMemoryStorage -[hidden]down- CancelResult
+StatusOutcome -[hidden]down- WorkshopSummary
+CancelOutcome -[hidden]down- RosterView
+RegisterOutcome -[hidden]down- CreateOutcome
+
+legend right
+  WorkshopList = vector<unique_ptr<Workshop>>
+  kNoSeatLimit = -1 (capacity and seats of an online workshop)
+  Input rules (Validation.h, free functions): isValidId,
+  isValidName, isValidCapacity, isValidClassYear
+  InMemoryStorage is used only by the tests
+endlegend
+
+@enduml

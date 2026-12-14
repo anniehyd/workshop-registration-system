@@ -1,12 +1,28 @@
 @startuml sd-cancel
 skinparam dpi 200
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
+skinparam ParticipantBackgroundColor #FFFFFF
+skinparam ParticipantBorderColor #444444
+skinparam ActorBorderColor #444444
+skinparam ArrowColor #444444
+skinparam SequenceLifeLineBorderColor #888888
+skinparam SequenceGroupBorderColor #444444
+skinparam NoteBorderColor #888888
+skinparam NoteBackgroundColor #FFFDE7
+autonumber
+hide footbox
+
+title Cancel Registration (Student menu option 4)
+
 actor Student
 participant ":StudentMenu" as Menu
 participant ":ConsoleIO" as IO
 participant ":RegistrationService" as Service
-participant ":StudentDirectory" as Dir
-participant "stored:Workshop" as Stored
-participant "updated:Workshop\n(InPerson or Online)" as W
+participant "students_ :\nStudentDirectory" as Dir
+participant "stored :\nWorkshop" as Stored
+participant "updated :\nWorkshop" as W
 participant ":Storage" as Storage
 
 Student -> Menu : select "Cancel a registration"
@@ -15,48 +31,47 @@ IO --> Menu : studentId
 Menu -> IO : readId("Workshop ID: ")
 IO --> Menu : workshopId
 Menu -> Service : cancel(studentId, workshopId)
-activate Service
-break invalid ID format (isValidId fails, checked before locking)
+
+alt ID format invalid (checked before locking)
   Service --> Menu : CancelResult{InvalidInput}
-end
-note right of Service : lock mutex_ (std::lock_guard)
-Service -> Dir : contains(studentId)
-Dir --> Service : true or false
-break student unknown
-  Service --> Menu : CancelResult{UnknownStudent}
-end
-break workshop not found in workshops_
-  Service --> Menu : CancelResult{WorkshopNotFound}
-end
-Service -> Stored : clone()
-create W
-Stored -> W : <<create>> copy
-Stored --> Service : updated
-Service -> W : removeConfirmed(studentId)
-W --> Service : true or false
-alt student held a confirmed seat
-  Service -> W : promoteFromWaitlist()
-  alt in-person workshop with a non-empty waitlist
-    W --> Service : promotedStudentId (the waitlist front: earliest joiner under FCFS,\nhighest class year under Priority)
-    note right of Service : outcome = CancelledConfirmedAndPromoted
-  else waitlist empty, or online workshop
-    W --> Service : "" (no one promoted)
-    note right of Service : outcome = CancelledConfirmed
+else valid IDs
+  critical Service holds mutex_ (std::lock_guard)
+    Service -> Dir : contains(studentId)
+    Dir --> Service : true / false
+    break student unknown
+      Service --> Menu : CancelResult{UnknownStudent}
+    end
+    break workshop not in workshops_
+      Service --> Menu : CancelResult{WorkshopNotFound}
+    end
+    Service -> Stored : clone()
+    create W
+    Stored -> W : <<create>> copy
+    Stored --> Service : updated
+    Service -> W : removeConfirmed(studentId)
+    W --> Service : true / false
+    alt student held a confirmed seat
+      Service -> W : promoteFromWaitlist()
+      W --> Service : promotedStudentId, or "" if nobody waits\n(FCFS: earliest joiner; Priority: highest class year;\nalways "" for OnlineWorkshop)
+    else student did not hold a confirmed seat
+      Service -> W : removeFromWaitlist(studentId)
+      W --> Service : true / false
+    end
+    break student was neither confirmed nor waitlisted
+      Service --> Menu : CancelResult{NotRegistered}\n(nothing changed, nothing saved)
+    end
+    Service -> Storage : saveWorkshops(snapshotWith(updated))
+    Storage --> Service
+    Service -> Service : commit updated into workshops_
+    Service --> Menu : CancelResult{CancelledConfirmedAndPromoted, promotedStudentId},\nCancelResult{CancelledConfirmed} or CancelResult{CancelledWaitlisted}
   end
-else student did not hold a confirmed seat
-  Service -> W : removeFromWaitlist(studentId)
-  W --> Service : true or false
-  break student was not on the waitlist either
-    Service --> Menu : CancelResult{NotRegistered} (nothing changed, nothing saved)
-  end
-  note right of Service : outcome = CancelledWaitlisted
 end
-Service -> Storage : saveWorkshops(snapshotWith(updated))
-Storage --> Service
-Service -> Service : commit updated into workshops_
-Service --> Menu : CancelResult{outcome, promotedStudentId}
-note right of Service : unlock mutex_\ncancellation and promotion are saved as one change
-deactivate Service
+
 Menu -> IO : print(result message)
 IO --> Student : message shown
+
+note over Service, Storage
+  The cancellation and the promotion are saved as one change.
+  Leaving the waitlist keeps the order of the remaining students.
+end note
 @enduml
