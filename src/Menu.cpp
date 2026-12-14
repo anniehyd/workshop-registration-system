@@ -1,5 +1,6 @@
 #include "Menu.h"
 
+#include <algorithm>
 #include <iomanip>
 
 Menu::Menu(RegistrationService& service, ConsoleIO& io) : service_(service), io_(io) {}
@@ -32,15 +33,19 @@ void Menu::printWorkshopTable() {
         io_.print("No workshops available.");
         return;
     }
+    int idWidth = 8;
+    for (const WorkshopSummary& w : workshops) {
+        idWidth = std::max(idWidth, static_cast<int>(w.id.size()) + 2);
+    }
     std::ostream& out = io_.out();
-    out << std::left << std::setw(8) << "ID" << std::setw(31) << "Name" << std::setw(12) << "Type"
+    out << std::left << std::setw(idWidth) << "ID" << std::setw(31) << "Name" << std::setw(12) << "Type"
         << std::right << std::setw(10) << "Capacity" << std::setw(12) << "Seats left" << std::setw(10)
         << "Waitlist" << "  Policy" << '\n';
     for (const WorkshopSummary& w : workshops) {
         const std::string shownName = w.name.size() > 30 ? w.name.substr(0, 27) + "..." : w.name;
         const std::string capacity = w.capacity == kNoSeatLimit ? "Unlimited" : std::to_string(w.capacity);
         const std::string seats = w.remainingSeats == kNoSeatLimit ? "Unlimited" : std::to_string(w.remainingSeats);
-        out << std::left << std::setw(8) << w.id << std::setw(31) << shownName << std::setw(12) << toString(w.type)
+        out << std::left << std::setw(idWidth) << w.id << std::setw(31) << shownName << std::setw(12) << toString(w.type)
             << std::right << std::setw(10) << capacity << std::setw(12) << seats << std::setw(10) << w.waitlistSize
             << "  " << (w.policyName.empty() ? "-" : w.policyName) << '\n';
     }
