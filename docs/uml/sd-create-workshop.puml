@@ -1,39 +1,7 @@
 @startuml sd-create-workshop
-skinparam backgroundColor #000000
-skinparam shadowing false
-skinparam dpi 240
+skinparam backgroundColor white
 skinparam defaultFontName "DejaVu Sans"
-skinparam defaultFontSize 14
-skinparam defaultFontColor #F2F2F2
-skinparam defaultTextAlignment left
-skinparam ArrowColor #C8C8C8
-skinparam ArrowThickness 1.2
-skinparam maxMessageSize 380
-skinparam ParticipantPadding 18
-skinparam BoxPadding 12
-skinparam NoteBackgroundColor #111111
-skinparam NoteBorderColor #BDBDBD
-skinparam NoteFontColor #E6E6E6
-skinparam NoteBorderThickness 1.2
-skinparam sequence {
-  ArrowColor #C8C8C8
-  ArrowFontColor #F2F2F2
-  ActorBorderColor #C8C8C8
-  ActorBackgroundColor #000000
-  ActorFontColor #F2F2F2
-  ParticipantBorderColor #C8C8C8
-  ParticipantBackgroundColor #000000
-  ParticipantFontColor #F2F2F2
-  ParticipantBorderThickness 1.2
-  LifeLineBorderColor #BDBDBD
-  LifeLineBackgroundColor #000000
-  GroupBorderColor #BDBDBD
-  GroupBackgroundColor #111111
-  GroupBodyBackgroundColor #000000
-  GroupHeaderFontColor #F2F2F2
-  GroupFontColor #F2F2F2
-}
-hide footbox
+skinparam dpi 270
 
 actor Admin
 participant ":AdminMenu" as Menu
@@ -42,51 +10,53 @@ participant ":RegistrationService" as Service
 participant ":Storage" as Storage
 
 Admin -> Menu : Select "Create a workshop"
+Menu -> Menu : createWorkshop()
 Menu -> IO : readId("New workshop ID: ")
-IO --> Menu : workshopId
+IO --> Menu : wid
 Menu -> IO : readWorkshopName("Workshop name: ")
 IO --> Menu : name
-Menu -> IO : readIntInRange(type prompt, 1, 2)
-IO --> Menu : type (1 = in-person, 2 = online)
+Menu -> IO : readIntInRange(typePrompt, 1, 2)
+IO --> Menu : type
 
-alt in-person workshop
-  Menu -> IO : readIntInRange(capacity prompt, 1, 1000)
-  IO --> Menu : capacity
-  Menu -> IO : readIntInRange(policy prompt, 1, 2)
-  IO --> Menu : policy (1 = FCFS, 2 = Priority)
-else online workshop
-  note over Menu, IO : No capacity or waitlist policy is requested.
+alt type = 1 (in-person)
+    Menu -> IO : readIntInRange(capacityPrompt, 1, 1000)
+    IO --> Menu : capacity
+    Menu -> IO : readIntInRange(policyPrompt, 1, 2)
+    IO --> Menu : policyChoice (1 = FCFS, 2 = Priority)
+    Menu -> Menu : Set policy from policyChoice
+    Menu -> Service : createInPersonWorkshop(wid, name, capacity, policy)
+else type = 2 (online)
+    Menu -> Service : createOnlineWorkshop(wid, name)
 end
 
-Menu -> Service : createInPersonWorkshop(workshopId, name, capacity, policy)\nor createOnlineWorkshop(workshopId, name)
-activate Service #222222
-Service -> Service : Validate ID and name;\nvalidate capacity for in-person
-
-alt invalid input
-  Service --> Menu : InvalidInput (no lock acquired)
+activate Service
+alt invalid ID, name or in-person capacity
+    Service --> Menu : CreateOutcome::InvalidInput
 else valid input
-  Service -> Service : Acquire mutex_ (std::lock_guard)
-  Service -> Service : Construct selected Workshop subtype\nand call addWorkshop(newWorkshop)
-  alt workshop ID already exists
-    Service -> Service : Release mutex_ (RAII)
-    Service --> Menu : DuplicateId
-  else new workshop ID
-    Service -> Storage : saveWorkshops(snapshotWith(*newWorkshop))
-    alt save succeeds
-      Storage --> Service : Saved
-      Service -> Service : Commit newWorkshop to workshops_
-      Service -> Service : Release mutex_ (RAII)
-      Service --> Menu : Created
-    else save fails
-      Storage --> Service : StorageError
-      Service -> Service : Release mutex_ during stack unwinding
-      Service --> Menu : StorageError (nothing committed)
+    note right of Service
+      std::lock_guard holds mutex_
+      until return or exception.
+    end note
+    Service -> Service : Construct the selected workshop
+    Service -> Service : addWorkshop(workshop)
+    alt ID already exists
+        Service --> Menu : CreateOutcome::DuplicateId
+    else new ID
+        Service -> Service : snapshot = snapshotWith(*workshop)
+        Service -> Storage : saveWorkshops(snapshot)
+        alt save succeeds
+            Storage --> Service
+            Service -> Service : workshops_.emplace(id,\nstd::move(workshop))
+            Service --> Menu : CreateOutcome::Created
+        else save fails
+            Storage --> Service : throws StorageError
+            Service --> Menu : StorageError (no workshop added)
+            note over Menu, IO : Menu::run() catches StorageError.
+        end
     end
-  end
 end
 deactivate Service
 
-note over Menu, IO : Menu::run() catches StorageError.
-Menu -> IO : print(result or save-error message)
+Menu -> IO : print(message)
 IO --> Admin : Display message
 @enduml

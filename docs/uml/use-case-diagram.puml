@@ -1,36 +1,11 @@
 @startuml use-case-diagram
 left to right direction
-skinparam backgroundColor #000000
+skinparam backgroundColor white
 skinparam defaultFontName "DejaVu Sans"
-skinparam defaultFontSize 14
-skinparam defaultFontColor #F2F2F2
 skinparam dpi 450
-skinparam shadowing false
-skinparam ArrowColor #C8C8C8
-skinparam ArrowThickness 1.2
-skinparam linetype polyline
 skinparam nodesep 18
-skinparam ranksep 32
-skinparam packageStyle rectangle
-skinparam actor {
-  BackgroundColor #000000
-  BorderColor #C8C8C8
-  FontColor #F2F2F2
-}
-skinparam usecase {
-  BackgroundColor #000000
-  BorderColor #C8C8C8
-  BorderThickness 1.2
-  FontColor #F2F2F2
-}
-skinparam rectangle {
-  BackgroundColor #000000
-  BorderColor #C8C8C8
-  BorderThickness 1.2
-  FontColor #F2F2F2
-  FontSize 14
-  FontStyle plain
-}
+skinparam rectangleFontStyle plain
+skinparam ranksep 55
 
 actor Student
 rectangle "Campus Workshop Registration System" {
