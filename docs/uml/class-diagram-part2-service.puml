@@ -16,7 +16,7 @@ hide empty members
 skinparam linetype ortho
 skinparam wrapWidth 430
 
-title Class Diagram, Part 2 of 4: Service and Concurrency Demo
+title Class Diagram, Part 2 of 5: Service and Concurrency Demo
 
 package "Concurrency Demo" as Pkg2_0 {
   class ConcurrencySimulator {

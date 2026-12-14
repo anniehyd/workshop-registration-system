@@ -14,9 +14,9 @@ skinparam PackageBackgroundColor #FAFAFA
 skinparam ClassBackgroundColor #FFFFFF
 hide empty members
 skinparam linetype ortho
-skinparam wrapWidth 430
+skinparam wrapWidth 360
 
-title Class Diagram, Part 1 of 4: User Interface
+title Class Diagram, Part 1 of 5: User Interface
 
 package "User Interface" as Pkg1_0 {
   abstract class Menu {
@@ -94,5 +94,7 @@ ConsoleIO ..> InputClosed : <<throws>>
 MainMenu -[hidden]down- StudentMenu
 StudentMenu -[hidden]down- AdminMenu
 ConsoleIO -[hidden]down- InputClosed
+InputClosed -[hidden]down- RuntimeError
+InputClosed -[hidden]down- RegistrationService
 
 @enduml
