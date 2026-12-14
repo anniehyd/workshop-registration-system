@@ -21,7 +21,7 @@ title Class Diagram, Part 4 of 5: Storage and Result Types
 package "Storage" as Pkg4_0 {
   interface Storage {
     + loadStudents() : vector<Student>
-    + loadWorkshops(students : StudentDirectory) : WorkshopList
+    + loadWorkshops(students : const StudentDirectory&) : WorkshopList
     + saveWorkshops(workshops : WorkshopList) : void
   }
   class FileStorage {
@@ -29,7 +29,7 @@ package "Storage" as Pkg4_0 {
     - studentsPath_ : string
     + FileStorage(dataPath : string, studentsPath : string)
     + loadStudents() : vector<Student>
-    + loadWorkshops(students : StudentDirectory) : WorkshopList
+    + loadWorkshops(students : const StudentDirectory&) : WorkshopList
     + saveWorkshops(workshops : WorkshopList) : void
     + getDataPath() : string
     + getStudentsPath() : string
@@ -40,10 +40,10 @@ package "Storage" as Pkg4_0 {
     - failNextSave_ : bool
     - saveCount_ : int
     + loadStudents() : vector<Student>
-    + loadWorkshops(students : StudentDirectory) : WorkshopList
+    + loadWorkshops(students : const StudentDirectory&) : WorkshopList
     + saveWorkshops(workshops : WorkshopList) : void
     + setStudents(students : vector<Student>) : void
-    + addStudent(student : Student) : void
+    + addStudent(student : const Student&) : void
     + setInitialData(workshops : WorkshopList) : void
     + failNextSave() : void
     + saveCount() : int
@@ -146,6 +146,9 @@ legend right
   Input rules (Validation.h, free functions): isValidId,
   isValidName, isValidCapacity, isValidClassYear
   InMemoryStorage is used only by the tests
+  Notation: string and container parameters that the code
+  passes as const T& are written as T; object references
+  and pointers are written exactly as in the code
 endlegend
 
 @enduml

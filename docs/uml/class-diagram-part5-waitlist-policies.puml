@@ -22,16 +22,16 @@ package "Waitlist Policies" as Pkg5_0 {
   abstract class WaitlistPolicy {
     + {abstract} getType() : WaitlistPolicyType
     + getName() : string
-    + {abstract} insertPosition(waitlist : deque<Registration>, newcomer : Registration) : size_t
+    + {abstract} insertPosition(waitlist : deque<Registration>, newcomer : const Registration&) : size_t
     + {static} get(type : WaitlistPolicyType) : const WaitlistPolicy&
   }
   class FcfsPolicy {
     + getType() : WaitlistPolicyType
-    + insertPosition(waitlist : deque<Registration>, newcomer : Registration) : size_t
+    + insertPosition(waitlist : deque<Registration>, newcomer : const Registration&) : size_t
   }
   class PriorityPolicy {
     + getType() : WaitlistPolicyType
-    + insertPosition(waitlist : deque<Registration>, newcomer : Registration) : size_t
+    + insertPosition(waitlist : deque<Registration>, newcomer : const Registration&) : size_t
   }
   enum WaitlistPolicyType {
     FirstComeFirstServed

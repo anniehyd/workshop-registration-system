@@ -90,7 +90,7 @@ package "Service" {
     + registerStudent(studentId : string, workshopId : string) : RegisterResult
     + cancel(studentId : string, workshopId : string) : CancelResult
     + getStatus(studentId : string, workshopId : string) : StatusResult
-    - snapshotWith(changed : Workshop) : WorkshopList
+    - snapshotWith(changed : const Workshop&) : WorkshopList
     - addWorkshop(workshop : unique_ptr<Workshop>) : CreateOutcome
   }
 }
@@ -141,13 +141,13 @@ package "Domain" {
     + getConfirmed() : vector<Registration>
     + hasStudent(studentId : string) : bool
     + isConfirmed(studentId : string) : bool
-    + addConfirmed(student : Student) : bool
+    + addConfirmed(student : const Student&) : bool
     + removeConfirmed(studentId : string) : bool
-    + getPolicy() : WaitlistPolicy*
+    + getPolicy() : const WaitlistPolicy*
     + getWaitlist() : deque<Registration>
     + getWaitlistPosition(studentId : string) : int
-    + addToWaitlist(student : Student) : int
-    + restoreWaitlisted(student : Student) : bool
+    + addToWaitlist(student : const Student&) : int
+    + restoreWaitlisted(student : const Student&) : bool
     + removeFromWaitlist(studentId : string) : bool
     + promoteFromWaitlist() : string
   }
@@ -162,11 +162,11 @@ package "Domain" {
     + getCapacity() : int
     + getRemainingSeats() : int
     + isFull() : bool
-    + getPolicy() : WaitlistPolicy*
+    + getPolicy() : const WaitlistPolicy*
     + getWaitlist() : deque<Registration>
     + getWaitlistPosition(studentId : string) : int
-    + addToWaitlist(student : Student) : int
-    + restoreWaitlisted(student : Student) : bool
+    + addToWaitlist(student : const Student&) : int
+    + restoreWaitlisted(student : const Student&) : bool
     + removeFromWaitlist(studentId : string) : bool
     + promoteFromWaitlist() : string
   }
@@ -184,7 +184,7 @@ package "Domain" {
     - classYear_ : int
     - workshopId_ : string
     - status_ : RegistrationStatus
-    + Registration(student : Student, workshopId : string, status : RegistrationStatus)
+    + Registration(student : const Student&, workshopId : string, status : RegistrationStatus)
     + getStudentId() : string
     + getClassYear() : int
     + getWorkshopId() : string
@@ -202,7 +202,7 @@ package "Domain" {
   }
   class StudentDirectory {
     - students_ : map<string, Student>
-    + add(student : Student) : bool
+    + add(student : const Student&) : bool
     + find(id : string) : const Student*
     + contains(id : string) : bool
     + all() : vector<Student>
@@ -222,16 +222,16 @@ package "Waitlist Policies" {
   abstract class WaitlistPolicy {
     + {abstract} getType() : WaitlistPolicyType
     + getName() : string
-    + {abstract} insertPosition(waitlist : deque<Registration>, newcomer : Registration) : size_t
+    + {abstract} insertPosition(waitlist : deque<Registration>, newcomer : const Registration&) : size_t
     + {static} get(type : WaitlistPolicyType) : const WaitlistPolicy&
   }
   class FcfsPolicy {
     + getType() : WaitlistPolicyType
-    + insertPosition(waitlist : deque<Registration>, newcomer : Registration) : size_t
+    + insertPosition(waitlist : deque<Registration>, newcomer : const Registration&) : size_t
   }
   class PriorityPolicy {
     + getType() : WaitlistPolicyType
-    + insertPosition(waitlist : deque<Registration>, newcomer : Registration) : size_t
+    + insertPosition(waitlist : deque<Registration>, newcomer : const Registration&) : size_t
   }
   enum WaitlistPolicyType {
     FirstComeFirstServed
@@ -309,7 +309,7 @@ package "Result Types (Types.h)" as Results {
 package "Storage" {
   interface Storage {
     + loadStudents() : vector<Student>
-    + loadWorkshops(students : StudentDirectory) : WorkshopList
+    + loadWorkshops(students : const StudentDirectory&) : WorkshopList
     + saveWorkshops(workshops : WorkshopList) : void
   }
   class FileStorage {
@@ -317,7 +317,7 @@ package "Storage" {
     - studentsPath_ : string
     + FileStorage(dataPath : string, studentsPath : string)
     + loadStudents() : vector<Student>
-    + loadWorkshops(students : StudentDirectory) : WorkshopList
+    + loadWorkshops(students : const StudentDirectory&) : WorkshopList
     + saveWorkshops(workshops : WorkshopList) : void
     + getDataPath() : string
     + getStudentsPath() : string
@@ -328,10 +328,10 @@ package "Storage" {
     - failNextSave_ : bool
     - saveCount_ : int
     + loadStudents() : vector<Student>
-    + loadWorkshops(students : StudentDirectory) : WorkshopList
+    + loadWorkshops(students : const StudentDirectory&) : WorkshopList
     + saveWorkshops(workshops : WorkshopList) : void
     + setStudents(students : vector<Student>) : void
-    + addStudent(student : Student) : void
+    + addStudent(student : const Student&) : void
     + setInitialData(workshops : WorkshopList) : void
     + failNextSave() : void
     + saveCount() : int
@@ -400,5 +400,8 @@ legend right
   Input rules (Validation.h, free functions): isValidId,
   isValidName, isValidCapacity, isValidClassYear
   InMemoryStorage is used only by the tests
+  Notation: string and container parameters that the code
+  passes as const T& are written as T; object references
+  and pointers are written exactly as in the code
 endlegend
 @enduml
