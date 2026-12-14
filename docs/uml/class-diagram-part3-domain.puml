@@ -16,7 +16,7 @@ hide empty members
 skinparam linetype ortho
 skinparam wrapWidth 430
 
-title Class Diagram, Part 3 of 4: Domain and Waitlist Policies
+title Class Diagram, Part 3 of 5: Domain
 
 package "Domain" as Pkg3_0 {
   abstract class Workshop {
@@ -114,29 +114,9 @@ package "Domain" as Pkg3_0 {
   }
 }
 
-package "Waitlist Policies" as Pkg3_1 {
-  abstract class WaitlistPolicy {
-    + {abstract} getType() : WaitlistPolicyType
-    + getName() : string
-    + {abstract} insertPosition(waitlist : deque<Registration>, newcomer : Registration) : size_t
-    + {static} get(type : WaitlistPolicyType) : const WaitlistPolicy&
-  }
-  class FcfsPolicy {
-    + getType() : WaitlistPolicyType
-    + insertPosition(waitlist : deque<Registration>, newcomer : Registration) : size_t
-  }
-  class PriorityPolicy {
-    + getType() : WaitlistPolicyType
-    + insertPosition(waitlist : deque<Registration>, newcomer : Registration) : size_t
-  }
-  enum WaitlistPolicyType {
-    FirstComeFirstServed
-    Priority
-  }
-}
-
 ' classes detailed in another part
 class RegistrationService <<see part 2>>
+class WaitlistPolicy <<see part 5>>
 
 RegistrationService "1" *-- "0..*" Workshop
 RegistrationService "1" *-- "1" StudentDirectory
@@ -148,15 +128,9 @@ Registration ..> RegistrationStatus
 Registration ..> Student : <<built from>>
 StudentDirectory "1" *-- "0..*" Student
 InPersonWorkshop --> "1" WaitlistPolicy
-WaitlistPolicy <|-- FcfsPolicy
-WaitlistPolicy <|-- PriorityPolicy
-WaitlistPolicy ..> WaitlistPolicyType
 
 ' layout hints (invisible)
 InPersonWorkshop -[hidden]down- OnlineWorkshop
 Registration -[hidden]down- StudentDirectory
-Student -[hidden]down- WaitlistPolicy
-FcfsPolicy -[hidden]down- PriorityPolicy
-WaitlistPolicy -[hidden]down- WaitlistPolicyType
 
 @enduml

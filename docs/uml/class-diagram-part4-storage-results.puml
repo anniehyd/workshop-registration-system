@@ -16,7 +16,7 @@ hide empty members
 skinparam linetype ortho
 skinparam wrapWidth 430
 
-title Class Diagram, Part 4 of 4: Storage and Result Types
+title Class Diagram, Part 4 of 5: Storage and Result Types
 
 package "Storage" as Pkg4_0 {
   interface Storage {

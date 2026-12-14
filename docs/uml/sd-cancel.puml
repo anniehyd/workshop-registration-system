@@ -19,30 +19,30 @@ title Cancel Registration (Student menu option 4)
 actor Student
 participant ":StudentMenu" as Menu
 participant ":ConsoleIO" as IO
-participant ":RegistrationService" as Service
-participant "students_ :\nStudentDirectory" as Dir
+participant ":Registration\nService" as Service
+participant "students_ :\nStudent\nDirectory" as Dir
 participant "stored :\nWorkshop" as Stored
 participant "updated :\nWorkshop" as W
 participant ":Storage" as Storage
 
-Student -> Menu : select "Cancel a registration"
+Student -> Menu : select "Cancel\na registration"
 Menu -> IO : readId("Student ID: ")
 IO --> Menu : studentId
 Menu -> IO : readId("Workshop ID: ")
 IO --> Menu : workshopId
-Menu -> Service : cancel(studentId, workshopId)
+Menu -> Service : cancel(\nstudentId, workshopId)
 
 alt ID format invalid (checked before locking)
-  Service --> Menu : CancelResult{InvalidInput}
+  Service --> Menu : CancelResult\n{InvalidInput}
 else valid IDs
   critical Service holds mutex_ (std::lock_guard)
     Service -> Dir : contains(studentId)
     Dir --> Service : true / false
     break student unknown
-      Service --> Menu : CancelResult{UnknownStudent}
+      Service --> Menu : CancelResult\n{UnknownStudent}
     end
     break workshop not in workshops_
-      Service --> Menu : CancelResult{WorkshopNotFound}
+      Service --> Menu : CancelResult\n{WorkshopNotFound}
     end
     Service -> Stored : clone()
     create W
@@ -52,18 +52,18 @@ else valid IDs
     W --> Service : true / false
     alt student held a confirmed seat
       Service -> W : promoteFromWaitlist()
-      W --> Service : promotedStudentId, or "" if nobody waits\n(FCFS: earliest joiner; Priority: highest class year;\nalways "" for OnlineWorkshop)
+      W --> Service : promotedStudentId, or "" if\nnobody waits (FCFS: earliest joiner;\nPriority: highest class year;\nalways "" for OnlineWorkshop)
     else student did not hold a confirmed seat
       Service -> W : removeFromWaitlist(studentId)
       W --> Service : true / false
     end
-    break student was neither confirmed nor waitlisted
-      Service --> Menu : CancelResult{NotRegistered}\n(nothing changed, nothing saved)
+    break neither confirmed nor waitlisted
+      Service --> Menu : CancelResult\n{NotRegistered}\n(nothing changed or saved)
     end
-    Service -> Storage : saveWorkshops(snapshotWith(updated))
+    Service -> Storage : saveWorkshops(\nsnapshotWith(updated))
     Storage --> Service
-    Service -> Service : commit updated into workshops_
-    Service --> Menu : CancelResult{CancelledConfirmedAndPromoted, promotedStudentId},\nCancelResult{CancelledConfirmed} or CancelResult{CancelledWaitlisted}
+    Service -> Service : commit updated\ninto workshops_
+    Service --> Menu : CancelResult{CancelledConfirmedAndPromoted,\npromotedStudentId}, {CancelledConfirmed}\nor {CancelledWaitlisted}
   end
 end
 

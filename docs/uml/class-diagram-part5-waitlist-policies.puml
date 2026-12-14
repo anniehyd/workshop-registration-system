@@ -1,0 +1,52 @@
+@startuml class-diagram-part5-waitlist-policies
+skinparam dpi 200
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam nodesep 40
+skinparam ranksep 50
+skinparam defaultFontName Arial
+skinparam classFontStyle bold
+skinparam ArrowColor #444444
+skinparam ClassBorderColor #444444
+skinparam PackageBorderColor #888888
+skinparam PackageBackgroundColor #FAFAFA
+skinparam ClassBackgroundColor #FFFFFF
+hide empty members
+skinparam linetype ortho
+skinparam wrapWidth 430
+
+title Class Diagram, Part 5 of 5: Waitlist Policies
+
+package "Waitlist Policies" as Pkg5_0 {
+  abstract class WaitlistPolicy {
+    + {abstract} getType() : WaitlistPolicyType
+    + getName() : string
+    + {abstract} insertPosition(waitlist : deque<Registration>, newcomer : Registration) : size_t
+    + {static} get(type : WaitlistPolicyType) : const WaitlistPolicy&
+  }
+  class FcfsPolicy {
+    + getType() : WaitlistPolicyType
+    + insertPosition(waitlist : deque<Registration>, newcomer : Registration) : size_t
+  }
+  class PriorityPolicy {
+    + getType() : WaitlistPolicyType
+    + insertPosition(waitlist : deque<Registration>, newcomer : Registration) : size_t
+  }
+  enum WaitlistPolicyType {
+    FirstComeFirstServed
+    Priority
+  }
+}
+
+' classes detailed in another part
+class InPersonWorkshop <<see part 3>>
+
+InPersonWorkshop --> "1" WaitlistPolicy
+WaitlistPolicy <|-- FcfsPolicy
+WaitlistPolicy <|-- PriorityPolicy
+WaitlistPolicy ..> WaitlistPolicyType
+
+' layout hints (invisible)
+
+@enduml

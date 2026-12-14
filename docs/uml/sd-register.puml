@@ -19,70 +19,65 @@ title Register for Workshop (Student menu option 2)
 actor Student
 participant ":StudentMenu" as Menu
 participant ":ConsoleIO" as IO
-participant ":RegistrationService" as Service
-participant "students_ :\nStudentDirectory" as Dir
+participant ":Registration\nService" as Service
+participant "students_ :\nStudent\nDirectory" as Dir
 participant "stored :\nWorkshop" as Stored
 participant "updated :\nWorkshop" as W
-participant ":WaitlistPolicy" as Policy
+participant ":Waitlist\nPolicy" as Policy
 participant ":Storage" as Storage
 
-Student -> Menu : select "Register for a workshop"
+Student -> Menu : select "Register\nfor a workshop"
 Menu -> Service : listWorkshops()
 Service --> Menu : vector<WorkshopSummary>
 break no workshops exist
-  Menu -> IO : print("No workshops available.")
+  Menu -> IO : print("No workshops\navailable.")
   IO --> Student : message shown
 end
 Menu -> IO : readId("Student ID: ")
 IO --> Menu : studentId
 Menu -> IO : readId("Workshop ID: ")
 IO --> Menu : workshopId
-Menu -> Service : registerStudent(studentId, workshopId)
+Menu -> Service : registerStudent(\nstudentId, workshopId)
 
 alt ID format invalid (checked before locking)
-  Service --> Menu : RegisterResult{InvalidInput}
+  Service --> Menu : RegisterResult\n{InvalidInput}
 else valid IDs
   critical Service holds mutex_ (std::lock_guard)
     Service -> Dir : find(studentId)
     Dir --> Service : Student* or nullptr
     break student unknown
-      Service --> Menu : RegisterResult{UnknownStudent}
+      Service --> Menu : RegisterResult\n{UnknownStudent}
     end
     break workshop not in workshops_
-      Service --> Menu : RegisterResult{WorkshopNotFound}
+      Service --> Menu : RegisterResult\n{WorkshopNotFound}
     end
     Service -> Stored : hasStudent(studentId)
     Stored --> Service : true / false
-    break student already confirmed or waitlisted
-      Service --> Menu : RegisterResult{AlreadyRegistered}
+    break already confirmed or waitlisted
+      Service --> Menu : RegisterResult\n{AlreadyRegistered}
     end
     Service -> Stored : clone()
     create W
     Stored -> W : <<create>> copy
     Stored --> Service : updated
     Service -> W : isFull()
-    W --> Service : true / false\n(always false for OnlineWorkshop)
+    W --> Service : true / false (always\nfalse for OnlineWorkshop)
     alt seat available
       Service -> W : addConfirmed(student)
       W --> Service : true
     else in-person workshop full
       Service -> W : addToWaitlist(student)
       W -> Policy : insertPosition(waitlist_, entry)
-      Policy --> W : index\n(FCFS: back; Priority: after every\nhigher-or-equal class year)
+      Policy --> W : index (FCFS: back;\nPriority: by class year)
       W --> Service : position = index + 1
     end
-    Service -> Storage : saveWorkshops(snapshotWith(updated))
+    Service -> Storage : saveWorkshops(\nsnapshotWith(updated))
     Storage --> Service
-    Service -> Service : commit updated into workshops_
-    Service --> Menu : RegisterResult{Confirmed} or\nRegisterResult{Waitlisted, position}
+    Service -> Service : commit updated\ninto workshops_
+    Service --> Menu : RegisterResult{Confirmed}\nor {Waitlisted, position}
   end
 end
 
 Menu -> IO : print(result message)
 IO --> Student : message shown
-
-note over Service, Storage
-  Save-then-commit: the change is made on a copy (clone), saved,
-  and only then written back. If saving fails, nothing is changed.
-end note
 @enduml
