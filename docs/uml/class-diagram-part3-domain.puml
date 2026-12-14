@@ -1,0 +1,162 @@
+@startuml class-diagram-part3-domain
+skinparam dpi 200
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam nodesep 40
+skinparam ranksep 50
+skinparam defaultFontName Arial
+skinparam classFontStyle bold
+skinparam ArrowColor #444444
+skinparam ClassBorderColor #444444
+skinparam PackageBorderColor #888888
+skinparam PackageBackgroundColor #FAFAFA
+skinparam ClassBackgroundColor #FFFFFF
+hide empty members
+skinparam linetype ortho
+skinparam wrapWidth 430
+
+title Class Diagram, Part 3 of 4: Domain and Waitlist Policies
+
+package "Domain" as Pkg3_0 {
+  abstract class Workshop {
+    - id_ : string
+    - name_ : string
+    # confirmed_ : vector<Registration>
+    + Workshop(id : string, name : string)
+    + {abstract} clone() : unique_ptr<Workshop>
+    + {abstract} getType() : WorkshopType
+    + {abstract} hasSeatLimit() : bool
+    + {abstract} getCapacity() : int
+    + {abstract} getRemainingSeats() : int
+    + {abstract} isFull() : bool
+    + getId() : string
+    + getName() : string
+    + getTypeName() : string
+    + getConfirmedCount() : int
+    + getConfirmed() : vector<Registration>
+    + hasStudent(studentId : string) : bool
+    + isConfirmed(studentId : string) : bool
+    + addConfirmed(student : Student) : bool
+    + removeConfirmed(studentId : string) : bool
+    + getPolicy() : WaitlistPolicy*
+    + getWaitlist() : deque<Registration>
+    + getWaitlistPosition(studentId : string) : int
+    + addToWaitlist(student : Student) : int
+    + restoreWaitlisted(student : Student) : bool
+    + removeFromWaitlist(studentId : string) : bool
+    + promoteFromWaitlist() : string
+  }
+  class InPersonWorkshop {
+    - capacity_ : int
+    - policy_ : const WaitlistPolicy*
+    - waitlist_ : deque<Registration>
+    + InPersonWorkshop(id : string, name : string, capacity : int, policy : WaitlistPolicyType)
+    + clone() : unique_ptr<Workshop>
+    + getType() : WorkshopType
+    + hasSeatLimit() : bool
+    + getCapacity() : int
+    + getRemainingSeats() : int
+    + isFull() : bool
+    + getPolicy() : WaitlistPolicy*
+    + getWaitlist() : deque<Registration>
+    + getWaitlistPosition(studentId : string) : int
+    + addToWaitlist(student : Student) : int
+    + restoreWaitlisted(student : Student) : bool
+    + removeFromWaitlist(studentId : string) : bool
+    + promoteFromWaitlist() : string
+  }
+  class OnlineWorkshop {
+    + OnlineWorkshop(id : string, name : string)
+    + clone() : unique_ptr<Workshop>
+    + getType() : WorkshopType
+    + hasSeatLimit() : bool
+    + getCapacity() : int
+    + getRemainingSeats() : int
+    + isFull() : bool
+  }
+  class Registration {
+    - studentId_ : string
+    - classYear_ : int
+    - workshopId_ : string
+    - status_ : RegistrationStatus
+    + Registration(student : Student, workshopId : string, status : RegistrationStatus)
+    + getStudentId() : string
+    + getClassYear() : int
+    + getWorkshopId() : string
+    + getStatus() : RegistrationStatus
+    + setStatus(status : RegistrationStatus) : void
+  }
+  class Student {
+    - id_ : string
+    - name_ : string
+    - classYear_ : int
+    + Student(id : string, name : string, classYear : int)
+    + getId() : string
+    + getName() : string
+    + getClassYear() : int
+  }
+  class StudentDirectory {
+    - students_ : map<string, Student>
+    + add(student : Student) : bool
+    + find(id : string) : const Student*
+    + contains(id : string) : bool
+    + all() : vector<Student>
+    + size() : size_t
+  }
+  enum WorkshopType {
+    InPerson
+    Online
+  }
+  enum RegistrationStatus {
+    Confirmed
+    Waitlisted
+  }
+}
+
+package "Waitlist Policies" as Pkg3_1 {
+  abstract class WaitlistPolicy {
+    + {abstract} getType() : WaitlistPolicyType
+    + getName() : string
+    + {abstract} insertPosition(waitlist : deque<Registration>, newcomer : Registration) : size_t
+    + {static} get(type : WaitlistPolicyType) : const WaitlistPolicy&
+  }
+  class FcfsPolicy {
+    + getType() : WaitlistPolicyType
+    + insertPosition(waitlist : deque<Registration>, newcomer : Registration) : size_t
+  }
+  class PriorityPolicy {
+    + getType() : WaitlistPolicyType
+    + insertPosition(waitlist : deque<Registration>, newcomer : Registration) : size_t
+  }
+  enum WaitlistPolicyType {
+    FirstComeFirstServed
+    Priority
+  }
+}
+
+' classes detailed in another part
+class RegistrationService <<see part 2>>
+
+RegistrationService "1" *-- "0..*" Workshop
+RegistrationService "1" *-- "1" StudentDirectory
+Workshop <|-- InPersonWorkshop
+Workshop <|-- OnlineWorkshop
+Workshop "1" *-- "0..*" Registration
+Workshop ..> WorkshopType
+Registration ..> RegistrationStatus
+Registration ..> Student : <<built from>>
+StudentDirectory "1" *-- "0..*" Student
+InPersonWorkshop --> "1" WaitlistPolicy
+WaitlistPolicy <|-- FcfsPolicy
+WaitlistPolicy <|-- PriorityPolicy
+WaitlistPolicy ..> WaitlistPolicyType
+
+' layout hints (invisible)
+InPersonWorkshop -[hidden]down- OnlineWorkshop
+Registration -[hidden]down- StudentDirectory
+Student -[hidden]down- WaitlistPolicy
+FcfsPolicy -[hidden]down- PriorityPolicy
+WaitlistPolicy -[hidden]down- WaitlistPolicyType
+
+@enduml

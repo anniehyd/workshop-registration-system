@@ -1,18 +1,34 @@
 @startuml sd-register
 skinparam dpi 200
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
+skinparam ParticipantBackgroundColor #FFFFFF
+skinparam ParticipantBorderColor #444444
+skinparam ActorBorderColor #444444
+skinparam ArrowColor #444444
+skinparam SequenceLifeLineBorderColor #888888
+skinparam SequenceGroupBorderColor #444444
+skinparam NoteBorderColor #888888
+skinparam NoteBackgroundColor #FFFDE7
+autonumber
+hide footbox
+
+title Register for Workshop (Student menu option 2)
+
 actor Student
 participant ":StudentMenu" as Menu
 participant ":ConsoleIO" as IO
 participant ":RegistrationService" as Service
-participant ":StudentDirectory" as Dir
-participant "stored:Workshop" as Stored
-participant "updated:Workshop\n(InPerson or Online)" as W
+participant "students_ :\nStudentDirectory" as Dir
+participant "stored :\nWorkshop" as Stored
+participant "updated :\nWorkshop" as W
 participant ":WaitlistPolicy" as Policy
 participant ":Storage" as Storage
 
 Student -> Menu : select "Register for a workshop"
 Menu -> Service : listWorkshops()
-Service --> Menu : workshop summaries
+Service --> Menu : vector<WorkshopSummary>
 break no workshops exist
   Menu -> IO : print("No workshops available.")
   IO --> Student : message shown
@@ -22,45 +38,51 @@ IO --> Menu : studentId
 Menu -> IO : readId("Workshop ID: ")
 IO --> Menu : workshopId
 Menu -> Service : registerStudent(studentId, workshopId)
-activate Service
-break invalid ID format (isValidId fails, checked before locking)
+
+alt ID format invalid (checked before locking)
   Service --> Menu : RegisterResult{InvalidInput}
+else valid IDs
+  critical Service holds mutex_ (std::lock_guard)
+    Service -> Dir : find(studentId)
+    Dir --> Service : Student* or nullptr
+    break student unknown
+      Service --> Menu : RegisterResult{UnknownStudent}
+    end
+    break workshop not in workshops_
+      Service --> Menu : RegisterResult{WorkshopNotFound}
+    end
+    Service -> Stored : hasStudent(studentId)
+    Stored --> Service : true / false
+    break student already confirmed or waitlisted
+      Service --> Menu : RegisterResult{AlreadyRegistered}
+    end
+    Service -> Stored : clone()
+    create W
+    Stored -> W : <<create>> copy
+    Stored --> Service : updated
+    Service -> W : isFull()
+    W --> Service : true / false\n(always false for OnlineWorkshop)
+    alt seat available
+      Service -> W : addConfirmed(student)
+      W --> Service : true
+    else in-person workshop full
+      Service -> W : addToWaitlist(student)
+      W -> Policy : insertPosition(waitlist_, entry)
+      Policy --> W : index\n(FCFS: back; Priority: after every\nhigher-or-equal class year)
+      W --> Service : position = index + 1
+    end
+    Service -> Storage : saveWorkshops(snapshotWith(updated))
+    Storage --> Service
+    Service -> Service : commit updated into workshops_
+    Service --> Menu : RegisterResult{Confirmed} or\nRegisterResult{Waitlisted, position}
+  end
 end
-note right of Service : lock mutex_ (std::lock_guard)
-Service -> Dir : find(studentId)
-Dir --> Service : student or nullptr
-break student unknown
-  Service --> Menu : RegisterResult{UnknownStudent}
-end
-break workshop not found in workshops_
-  Service --> Menu : RegisterResult{WorkshopNotFound}
-end
-Service -> Stored : hasStudent(studentId)
-Stored --> Service : true or false
-break student already has an active record
-  Service --> Menu : RegisterResult{AlreadyRegistered}
-end
-Service -> Stored : clone()
-create W
-Stored -> W : <<create>> copy
-Stored --> Service : updated
-Service -> W : isFull()
-W --> Service : true or false (always false for OnlineWorkshop)
-alt seat available
-  Service -> W : addConfirmed(student)
-  W --> Service : true
-else in-person workshop full
-  Service -> W : addToWaitlist(student)
-  W -> Policy : insertPosition(waitlist_, entry)
-  Policy --> W : index (FCFS: back; Priority: after every higher-or-equal class year)
-  W --> Service : position = index + 1
-end
-Service -> Storage : saveWorkshops(snapshotWith(updated))
-Storage --> Service
-Service -> Service : commit updated into workshops_
-Service --> Menu : RegisterResult{Confirmed} or RegisterResult{Waitlisted, position}
-note right of Service : unlock mutex_
-deactivate Service
+
 Menu -> IO : print(result message)
 IO --> Student : message shown
+
+note over Service, Storage
+  Save-then-commit: the change is made on a copy (clone), saved,
+  and only then written back. If saving fails, nothing is changed.
+end note
 @enduml

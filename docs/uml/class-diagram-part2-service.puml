@@ -1,0 +1,89 @@
+@startuml class-diagram-part2-service
+skinparam dpi 200
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam nodesep 40
+skinparam ranksep 50
+skinparam defaultFontName Arial
+skinparam classFontStyle bold
+skinparam ArrowColor #444444
+skinparam ClassBorderColor #444444
+skinparam PackageBorderColor #888888
+skinparam PackageBackgroundColor #FAFAFA
+skinparam ClassBackgroundColor #FFFFFF
+hide empty members
+skinparam linetype ortho
+skinparam wrapWidth 430
+
+title Class Diagram, Part 2 of 4: Service and Concurrency Demo
+
+package "Concurrency Demo" as Pkg2_0 {
+  class ConcurrencySimulator {
+    - service_ : RegistrationService&
+    + ConcurrencySimulator(service : RegistrationService&)
+    + run(workshopId : string, distinctStudents : int, duplicateRequests : int) : SimulationReport
+  }
+  class SimulationReport <<struct>> {
+    + workshopId : string
+    + type : WorkshopType
+    + capacity : int
+    + policyName : string
+    + distinctStudents : int
+    + duplicateRequests : int
+    + confirmedCount : int
+    + waitlistedCount : int
+    + alreadyRegisteredCount : int
+    + otherCount : int
+    + capacityRespected : bool
+    + noDuplicateRecords : bool
+    + resultsMatchRoster : bool
+    + waitlistOrderValid : bool
+    + errors : vector<string>
+    + passed() : bool
+    + toLines() : vector<string>
+  }
+}
+
+package "Service" as Pkg2_1 {
+  class RegistrationService {
+    - storage_ : Storage&
+    - mutex_ : std::mutex
+    - students_ : StudentDirectory
+    - workshops_ : map<string, unique_ptr<Workshop>>
+    + RegistrationService(storage : Storage&)
+    + createInPersonWorkshop(workshopId : string, name : string, capacity : int, policy : WaitlistPolicyType) : CreateOutcome
+    + createOnlineWorkshop(workshopId : string, name : string) : CreateOutcome
+    + listWorkshops() : vector<WorkshopSummary>
+    + getRoster(workshopId : string) : RosterView
+    + listStudents() : vector<Student>
+    + findStudent(studentId : string) : optional<Student>
+    + registerStudent(studentId : string, workshopId : string) : RegisterResult
+    + cancel(studentId : string, workshopId : string) : CancelResult
+    + getStatus(studentId : string, workshopId : string) : StatusResult
+    - snapshotWith(changed : Workshop) : WorkshopList
+    - addWorkshop(workshop : unique_ptr<Workshop>) : CreateOutcome
+  }
+}
+
+' classes detailed in another part
+class Menu <<see part 1>>
+class AdminMenu <<see part 1>>
+class Workshop <<see part 3>>
+class StudentDirectory <<see part 3>>
+class Storage <<see part 4>>
+class "Result Types (Types.h)" as Results <<see part 4>>
+
+Menu --> "1" RegistrationService
+AdminMenu ..> ConcurrencySimulator : <<create>>
+ConcurrencySimulator --> "1" RegistrationService
+ConcurrencySimulator ..> SimulationReport : <<create>>
+RegistrationService "1" *-- "0..*" Workshop
+RegistrationService "1" *-- "1" StudentDirectory
+RegistrationService -down-> "1" Storage
+RegistrationService .down.> Results : <<returns>>
+
+' layout hints (invisible)
+ConcurrencySimulator -[hidden]down- SimulationReport
+
+@enduml

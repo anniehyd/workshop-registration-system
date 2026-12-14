@@ -1,0 +1,98 @@
+@startuml class-diagram-part1-user-interface
+skinparam dpi 200
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam nodesep 40
+skinparam ranksep 50
+skinparam defaultFontName Arial
+skinparam classFontStyle bold
+skinparam ArrowColor #444444
+skinparam ClassBorderColor #444444
+skinparam PackageBorderColor #888888
+skinparam PackageBackgroundColor #FAFAFA
+skinparam ClassBackgroundColor #FFFFFF
+hide empty members
+skinparam linetype ortho
+skinparam wrapWidth 430
+
+title Class Diagram, Part 1 of 4: User Interface
+
+package "User Interface" as Pkg1_0 {
+  abstract class Menu {
+    # service_ : RegistrationService&
+    # io_ : ConsoleIO&
+    + Menu(service : RegistrationService&, io : ConsoleIO&)
+    + run() : void
+    # {abstract} title() : string
+    # {abstract} options() : vector<string>
+    # {abstract} handleChoice(choice : int) : void
+    # backLabel() : string
+    # printWorkshopTable() : void
+  }
+  class MainMenu {
+    - studentMenu_ : Menu&
+    - adminMenu_ : Menu&
+    + MainMenu(service : RegistrationService&, io : ConsoleIO&, studentMenu : Menu&, adminMenu : Menu&)
+    # title() : string
+    # options() : vector<string>
+    # handleChoice(choice : int) : void
+    # backLabel() : string
+  }
+  class StudentMenu {
+    + StudentMenu(service : RegistrationService&, io : ConsoleIO&)
+    # title() : string
+    # options() : vector<string>
+    # handleChoice(choice : int) : void
+    - registerForWorkshop() : void
+    - viewStatus() : void
+    - cancelRegistration() : void
+  }
+  class AdminMenu {
+    + AdminMenu(service : RegistrationService&, io : ConsoleIO&)
+    # title() : string
+    # options() : vector<string>
+    # handleChoice(choice : int) : void
+    - createWorkshop() : void
+    - viewRoster() : void
+    - viewStudents() : void
+    - runSimulation() : void
+    - describe(studentId : string) : string
+  }
+  class ConsoleIO {
+    - in_ : istream&
+    - out_ : ostream&
+    + ConsoleIO(in : istream&, out : ostream&)
+    + readLine(prompt : string) : string
+    + readId(prompt : string) : string
+    + readWorkshopName(prompt : string) : string
+    + readIntInRange(prompt : string, min : int, max : int) : int
+    + print(line : string) : void
+    + out() : ostream&
+  }
+  class InputClosed <<exception>> {
+    + InputClosed()
+  }
+}
+
+' classes detailed in another part
+class RegistrationService <<see part 2>>
+class ConcurrencySimulator <<see part 2>>
+class "std::runtime_error" as RuntimeError <<library>>
+
+Menu <|-- MainMenu
+Menu <|-- StudentMenu
+Menu <|-- AdminMenu
+Menu --> "1" ConsoleIO
+MainMenu o--> "2" Menu
+Menu --> "1" RegistrationService
+AdminMenu ..> ConcurrencySimulator : <<create>>
+RuntimeError <|-- InputClosed
+ConsoleIO ..> InputClosed : <<throws>>
+
+' layout hints (invisible)
+MainMenu -[hidden]down- StudentMenu
+StudentMenu -[hidden]down- AdminMenu
+ConsoleIO -[hidden]down- InputClosed
+
+@enduml
