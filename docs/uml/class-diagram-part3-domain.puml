@@ -37,13 +37,13 @@ package "Domain" as Pkg3_0 {
     + getConfirmed() : vector<Registration>
     + hasStudent(studentId : string) : bool
     + isConfirmed(studentId : string) : bool
-    + addConfirmed(student : Student) : bool
+    + addConfirmed(student : const Student&) : bool
     + removeConfirmed(studentId : string) : bool
-    + getPolicy() : WaitlistPolicy*
+    + getPolicy() : const WaitlistPolicy*
     + getWaitlist() : deque<Registration>
     + getWaitlistPosition(studentId : string) : int
-    + addToWaitlist(student : Student) : int
-    + restoreWaitlisted(student : Student) : bool
+    + addToWaitlist(student : const Student&) : int
+    + restoreWaitlisted(student : const Student&) : bool
     + removeFromWaitlist(studentId : string) : bool
     + promoteFromWaitlist() : string
   }
@@ -58,11 +58,11 @@ package "Domain" as Pkg3_0 {
     + getCapacity() : int
     + getRemainingSeats() : int
     + isFull() : bool
-    + getPolicy() : WaitlistPolicy*
+    + getPolicy() : const WaitlistPolicy*
     + getWaitlist() : deque<Registration>
     + getWaitlistPosition(studentId : string) : int
-    + addToWaitlist(student : Student) : int
-    + restoreWaitlisted(student : Student) : bool
+    + addToWaitlist(student : const Student&) : int
+    + restoreWaitlisted(student : const Student&) : bool
     + removeFromWaitlist(studentId : string) : bool
     + promoteFromWaitlist() : string
   }
@@ -80,7 +80,7 @@ package "Domain" as Pkg3_0 {
     - classYear_ : int
     - workshopId_ : string
     - status_ : RegistrationStatus
-    + Registration(student : Student, workshopId : string, status : RegistrationStatus)
+    + Registration(student : const Student&, workshopId : string, status : RegistrationStatus)
     + getStudentId() : string
     + getClassYear() : int
     + getWorkshopId() : string
@@ -98,7 +98,7 @@ package "Domain" as Pkg3_0 {
   }
   class StudentDirectory {
     - students_ : map<string, Student>
-    + add(student : Student) : bool
+    + add(student : const Student&) : bool
     + find(id : string) : const Student*
     + contains(id : string) : bool
     + all() : vector<Student>

@@ -21,6 +21,7 @@ participant ":AdminMenu" as Menu
 participant ":ConsoleIO" as IO
 participant ":RegistrationService" as Service
 participant "students_ :\nStudentDirectory" as Dir
+participant "s :\nStudent" as S
 
 Admin -> Menu : select "View students"
 Menu -> Service : listStudents()
@@ -36,7 +37,12 @@ alt no students
   Menu -> IO : print("  (none)")
 else one or more students
   loop for each Student s
-    Menu -> Menu : s.getId(), s.getName(), s.getClassYear()
+    Menu -> S : getId()
+    S --> Menu : id
+    Menu -> S : getName()
+    S --> Menu : name
+    Menu -> S : getClassYear()
+    S --> Menu : classYear
     Menu -> IO : print("  {id} ({name}, year {classYear})")
   end
 end

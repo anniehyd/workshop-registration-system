@@ -61,7 +61,7 @@ package "Service" as Pkg2_1 {
     + registerStudent(studentId : string, workshopId : string) : RegisterResult
     + cancel(studentId : string, workshopId : string) : CancelResult
     + getStatus(studentId : string, workshopId : string) : StatusResult
-    - snapshotWith(changed : Workshop) : WorkshopList
+    - snapshotWith(changed : const Workshop&) : WorkshopList
     - addWorkshop(workshop : unique_ptr<Workshop>) : CreateOutcome
   }
 }
@@ -75,7 +75,7 @@ class Storage <<see part 4>>
 class "Result Types (Types.h)" as Results <<see part 4>>
 
 Menu --> "1" RegistrationService
-AdminMenu ..> ConcurrencySimulator : <<create>>
+AdminMenu ....> ConcurrencySimulator : <<create>>
 ConcurrencySimulator --> "1" RegistrationService
 ConcurrencySimulator ..> SimulationReport : <<create>>
 RegistrationService "1" *-- "0..*" Workshop

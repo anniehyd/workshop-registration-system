@@ -1,0 +1,82 @@
+@startuml sd-run-concurrency-simulation
+skinparam dpi 200
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
+skinparam ParticipantBackgroundColor #FFFFFF
+skinparam ParticipantBorderColor #444444
+skinparam ActorBorderColor #444444
+skinparam ArrowColor #444444
+skinparam SequenceLifeLineBorderColor #888888
+skinparam SequenceGroupBorderColor #444444
+skinparam NoteBorderColor #888888
+skinparam NoteBackgroundColor #FFFDE7
+autonumber
+hide footbox
+
+title Run Concurrency Simulation (Admin menu option 5)
+
+actor Admin
+participant ":AdminMenu" as Menu
+participant ":ConsoleIO" as IO
+participant ":Concurrency\nSimulator" as Sim
+participant ":Registration\nService" as Service
+participant "request threads\n(std::thread)" as T
+participant "report :\nSimulationReport" as Rep
+
+Admin -> Menu : select "Simulate\nconcurrent registrations"
+Menu -> Menu : runSimulation()
+Menu -> Service : listStudents()
+Service --> Menu : vector<Student>
+break fewer than 2 students in the student list
+  Menu -> IO : print("Simulation requires\nat least 2 students...")
+  IO --> Admin : message shown
+end
+Menu -> IO : readId("Workshop ID\n(must have no registrations): ")
+IO --> Menu : wid
+Menu -> IO : readIntInRange("Number of\ndistinct students (2-n): ", 2, n)
+IO --> Menu : students
+create Sim
+Menu -> Sim : <<create>>\nConcurrencySimulator(service_)
+Menu -> Sim : run(wid, students, 2)
+create Rep
+Sim -> Rep : <<create>>
+Sim -> Service : listStudents()
+Service --> Sim : vector<Student>
+Sim -> Service : getRoster(wid)
+Service --> Sim : RosterView (before)
+break workshop not found, or it already has registrations
+  Sim --> Menu : report with an error message
+end
+note over Sim
+  requests = IDs of the first
+  "students" students, plus 2
+  duplicates of the first ID
+end note
+loop for each request
+  create T
+  Sim -> T : <<create>> std::thread\n(waits for the start signal)
+end
+Sim -> Sim : startSignal.set_value()\n(releases all threads together)
+par all threads at the same moment
+  T -> Service : registerStudent(studentId, wid)
+  Service --> T : RegisterResult
+end
+Sim -> T : join() on every thread
+Sim -> Sim : count Confirmed, Waitlisted\nand AlreadyRegistered results
+Sim -> Service : getRoster(wid)
+Service --> Sim : RosterView (after)
+Sim -> Rep : set capacityRespected, noDuplicateRecords,\nresultsMatchRoster, waitlistOrderValid
+Sim --> Menu : report
+Menu -> Rep : toLines()
+Rep --> Menu : vector<string>
+loop for each line
+  Menu -> IO : print(line)
+end
+IO --> Admin : counts, four [PASS]/[FAIL]\nchecks and "Result: PASS"
+
+note over Sim, T
+  Each registerStudent() call runs the steps of the Register diagram
+  under the service mutex. The close-up diagram shows two of these threads.
+end note
+@enduml
