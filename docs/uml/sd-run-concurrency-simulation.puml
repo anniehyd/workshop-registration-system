@@ -45,9 +45,9 @@ Sim -> Service : listStudents()
 Service --> Sim : vector<Student>
 Sim -> Service : getRoster(wid)
 Service --> Sim : RosterView (before)
-break workshop not found, or it already has registrations
-  Sim --> Menu : report with an error message
-end
+alt workshop not found, or it already has registrations
+  Sim --> Menu : report (holds only an error message)
+else workshop exists and has no registrations
 note over Sim
   requests = IDs of the first
   "students" students, plus 2
@@ -68,12 +68,13 @@ Sim -> Service : getRoster(wid)
 Service --> Sim : RosterView (after)
 Sim -> Rep : set capacityRespected, noDuplicateRecords,\nresultsMatchRoster, waitlistOrderValid
 Sim --> Menu : report
+end
 Menu -> Rep : toLines()
 Rep --> Menu : vector<string>
 loop for each line
   Menu -> IO : print(line)
 end
-IO --> Admin : counts, four [PASS]/[FAIL]\nchecks and "Result: PASS"
+IO --> Admin : report lines, ending with\n"Result: PASS" or "Result: FAIL"
 
 note over Sim, T
   Each registerStudent() call runs the steps of the Register diagram
